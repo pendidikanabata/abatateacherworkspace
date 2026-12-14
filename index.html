@@ -291,7 +291,7 @@ const DEF=sec=>{
  if(p==='guru'||p==='siswa'||p==='murid')return {list:[]};
  if(p==='akun')return {};
  if(p==='tjsentra'||p==='tptka'||p==='ttp')return {by:{}};
- if(p==='sportra')return {rb:[],wk:{},ov:{}};
+ if(p==='sportra')return {rb:[],keg:[],pb:{},hm:{}};
  if(p==='guruimpor')return {rows:[]};
  if(p==='cadangan')return {};
  if(p==='tp'||p==='tpabk')return {list:[],next:{}};
@@ -948,7 +948,7 @@ const STEPS_RA=[
 const STEP_TTP={k:'ttp',n:'Tujuan Tahap Perkembangan',g:'Perencanaan',f:()=>vTTP(),p:()=>pct(DOM6.filter(([d])=>ttpList(d).length).length,DOM6.length)};
 /* TK A–B: menu "Tujuan" dengan sub menu Tujuan Tahap Perkembangan dan Tujuan Pembelajaran (Kemenag, turunan Capaian Pembelajaran) */
 const STEP_TUJUAN={k:'tujuan',n:'Tujuan',g:'Perencanaan',f:()=>vTujuanRA(),p:()=>{const a=STEPS().filter(x=>x.sub==='tujuan');return a.length?Math.round(a.reduce((t,x)=>t+(+x.p()||0),0)/a.length):0}};
-const STEP_SPORTRA={k:'sportra',n:'Sport Activities',g:'Pembelajaran',f:()=>vSportRA(),p:()=>{const W=sprWeeks();return pct(W.filter(w=>sprKeg(w.key).some(filled)).length,W.length)}};
+const STEP_SPORTRA={k:'sportra',n:'Sport Activities',g:'Pembelajaran',f:()=>vSportRA(),p:()=>pct(sprDone()?1:0,1)};
 const STEPS_RA_SP=STEPS_RA.flatMap(v=>v.k==='sentra'?[v,STEP_SPORTRA]:[v]);
 const STEPS_RA_TK=STEPS_RA_SP.flatMap(v=>v.k==='tp'?[STEP_TUJUAN,Object.assign({},STEP_TTP,{sub:'tujuan'}),Object.assign({},v,{n:'Tujuan Pembelajaran (Kemenag)',sub:'tujuan'})]:[v]);
 const STEPS_RA_BP=STEPS_RA_SP.filter(v=>v.k!=='capaian'&&v.k!=='tp').flatMap(v=>v.k==='identitas'?[v,STEP_TTP]:[v]);
@@ -2314,34 +2314,48 @@ const ttpNumber=(d,lines)=>{const L=ttpLetter(d);let n=0;lines.forEach(t=>{const
 const ttpSel=(stId,d)=>{const c=((Store.get('matrix').cols[stId]||{}).ttp)||[];return ttpList(d).map(t=>({c:ttpCode(t),t:ttpBody(t),d})).filter(x=>c.includes(x.c))};
 let ttpEd=null,MXSAME=false;
 /* ---------- RA: Sport Activities (jadwal rombel per kegiatan, Selasa–Kamis; rombel bergiliran otomatis) ---------- */
-const SPR_DAYS=['Selasa','Rabu','Kamis'];
+const SPR_DN=['Senin','Selasa','Rabu','Kamis','Jumat'];
+const SPR_HM0=[{m:'t',k:'Senam'},{m:'g',k:''},{m:'g',k:''},{m:'g',k:''},{m:'t',k:'Sholat Dhuha'}];
 const SPR=()=>Store.get('sportra');
-const sprWeeks=()=>{const out=[];['1','2'].forEach(sem=>STS().map(x=>stInfo(x.id)).filter(s=>s.sem===sem).forEach(s=>{for(let k=s.start;k<=s.end;k++){const pr=pekanRange(s,k);let t='';if(pr){const dow=pr.a.getDay()||7;const mon=addDays(pr.a,1-dow);let a=addDays(mon,1),b=addDays(mon,3);if(a<pr.a)a=pr.a;if(b>pr.b)b=pr.b;t=a<=b?fmtRange(a,b):''}out.push({sem,p:k,key:sem+'|'+k,tgl:t,st:s.st})}}));const seen=new Set();return out.filter(w=>!seen.has(w.key)&&seen.add(w.key))};
+const sprHM=()=>{const hm=SPR().hm||{};return SPR_HM0.map((d,x)=>Object.assign({},d,hm[x]||{}))};
+const sprAktif=()=>sprHM().map((h,x)=>h.m?x:-1).filter(x=>x>=0);
+const sprHari=()=>sprHM().map((h,x)=>h.m==='g'?x:-1).filter(x=>x>=0);
+const sprWeeks=()=>{const A=sprAktif();const d0=A.length?A[0]:0,d1=A.length?A[A.length-1]:4;const out=[];['1','2'].forEach(sem=>STS().map(x=>stInfo(x.id)).filter(s=>s.sem===sem).forEach(s=>{for(let k=s.start;k<=s.end;k++){const pr=pekanRange(s,k);let t='';if(pr){const dow=pr.a.getDay()||7;const mon=addDays(pr.a,1-dow);let a=addDays(mon,d0),b=addDays(mon,d1);if(a<pr.a)a=pr.a;if(b>pr.b)b=pr.b;t=a<=b?fmtRange(a,b):''}out.push({sem,p:k,key:sem+'|'+k,tgl:t,st:s.st})}}));const seen=new Set();return out.filter(w=>!seen.has(w.key)&&seen.add(w.key))};
 const sprRbAll=()=>ROMBEL().filter(r=>r.u==='ra');
 const sprRbDef=()=>sprRbAll().filter(r=>raBP(U.kelas)?raBP(r.k):r.k===U.kelas).map(r=>r.id);
 const sprRb=()=>{const sel=(SPR().rb||[]);const ids=sel.length?sel:sprRbDef();return sprRbAll().filter(r=>ids.includes(r.id))};
-const sprKeg=key=>{const W=sprWeeks();const wk=SPR().wk||{};const i=W.findIndex(w=>w.key===key);for(let j=i;j>=0;j--){const o=wk[W[j].key];if(o&&Array.isArray(o.keg))return o.keg}return []};
-const sprOwn=key=>!!(((SPR().wk||{})[key]||{}).keg);
-const sprAuto=(w,d,i)=>{const G=sprRb();if(!G.length||i>=G.length)return '';const W=sprWeeks().filter(x=>x.sem===w.sem);const t=W.findIndex(x=>x.key===w.key)*SPR_DAYS.length+d;return G[(i+t)%G.length].id};
-const sprCell=(w,d,i)=>{const ov=(SPR().ov||{})[w.key+'|'+d+'|'+i];return ov!==undefined?ov:sprAuto(w,d,i)};
-const sprSetKeg=(key,fn)=>{const S=SPR();S.wk=S.wk||{};const L=[...sprKeg(key)];fn(L);S.wk[key]=Object.assign({},S.wk[key],{keg:L});Store.touch('sportra')};
+const sprKeg=()=>{const k=SPR().keg;return Array.isArray(k)?k:[]};
+const sprGeser=()=>SPR().geser!==false;
+const sprAuto=(d,i)=>{const G=sprRb();if(!G.length||i>=G.length)return '';return G[(i+d)%G.length].id};
+const sprBase=(d,i)=>{const H=sprHari();const pb=SPR().pb||{};const k=i+'|'+H[d];return pb[k]!==undefined?pb[k]:sprAuto(d,i)};
+const sprCell=(w,d,i)=>{const b=sprBase(d,i);if(!b||!sprGeser())return b;const G=sprRb();const j=G.findIndex(r=>r.id===b);if(j<0)return b;const W=sprWeeks().filter(x=>x.sem===w.sem);const t=Math.max(0,W.findIndex(x=>x.key===w.key))*sprHari().length;return G[(j+t)%G.length].id};
+const sprDone=()=>sprHari().length?(sprKeg().some(filled)&&sprRb().length>0):sprHM().some(h=>h.m==='t'&&filled(h.k));
+const sprTable=()=>{
+ const W=sprWeeks();const HM=sprHM();const A=sprAktif();const K=sprKeg().map((k,i)=>[k,i]).filter(([k])=>filled(k));const nR=Math.max(K.length,1);const rn=id=>esc(rbName(id));const th='background:#f9cb9c;text-align:center;font-weight:bold';const mid='text-align:center;vertical-align:middle';
+ if(!W.length)return '';
+ const body=['1','2'].map(sem=>{const Ws=W.filter(w=>w.sem===sem);if(!Ws.length)return '';let first=true;
+  return Ws.map(w=>Array.from({length:nR},(_,j)=>{const kg=K[j];const r=`<tr>${first?`<td rowspan="${Ws.length*nR}" style="${mid}">${sem==='2'?'II':'I'}</td>`:''}${j===0?`<td rowspan="${nR}" style="${mid}">${w.p}</td><td rowspan="${nR}" style="${mid}">${esc(w.tgl)}</td>`:''}<td style="text-align:left">${kg?esc(kg[0]):''}</td>${A.map(x=>{const h=HM[x];if(h.m==='t')return j===0?`<td rowspan="${nR}" style="${mid}">${esc(h.k)}</td>`:'';const d=sprHari().indexOf(x);return `<td style="text-align:center">${kg?rn(sprCell(w,d,kg[1])):''}</td>`}).join('')}</tr>`;first=false;return r}).join('')).join('')}).join('');
+ const dw=A.length?Math.min(11,Math.floor(56/A.length)):11;
+ return `<table style="width:100%"><tr><td style="${th};width:8%">Semester</td><td style="${th};width:6%">Pekan</td><td style="${th};width:14%">Tanggal</td><td style="${th}">Kegiatan</td>${A.map(x=>`<td style="${th};width:${dw}%">${SPR_DN[x]}</td>`).join('')}</tr>${body}</table>`};
 function vSportRA(){
- const W=sprWeeks();const G=sprRb();const S=SPR();const sel=S.rb||[];
- const rbBox=sprRbAll().map(r=>`<label style="display:inline-flex;gap:6px;align-items:center;margin:0 14px 6px 0"><input type="checkbox" data-act="sprrb" data-id="${r.id}" ${G.some(x=>x.id===r.id)?'checked':''} ${Store.ro?'disabled':''}>${esc(r.n)}</label>`).join('');
- const rows=['1','2'].map(sem=>{const Ws=W.filter(w=>w.sem===sem);if(!Ws.length)return '';const nSem=Ws.reduce((t,w)=>t+Math.max(sprKeg(w.key).length,1)+1,0);let first=true;
-  return Ws.map(w=>{const K=sprKeg(w.key);const own=sprOwn(w.key);const n=Math.max(K.length,1);
-   const tr=[];for(let i=0;i<n;i++){tr.push(`<tr>${first?`<td rowspan="${nSem}" class="num" style="vertical-align:top"><b>${sem==='2'?'II':'I'}</b></td>`:''}${i===0?`<td rowspan="${n+1}" class="num" style="vertical-align:top"><b>${w.p}</b><div class="hint">${esc(w.st)}</div></td><td rowspan="${n+1}" style="vertical-align:top">${esc(w.tgl)||'<span class="hint">isi tanggal sub topik di Alokasi Waktu</span>'}</td>`:''}<td><div class="row" style="gap:4px;flex-wrap:nowrap"><input class="sprkeg" data-key="${esc(w.key)}" data-i="${i}" value="${esc(K[i]||'')}" aria-label="Kegiatan ${i+1} pekan ${w.p}" placeholder="${i===0&&!K.length?'Kegiatan, mis. Menangkap bola':''}" ${Store.ro?'disabled':''} style="${own?'':'color:var(--muted)'}"><button class="x" data-act="sprdel" data-key="${esc(w.key)}" data-i="${i}" aria-label="Hapus kegiatan" ${Store.ro||!K.length?'disabled':''}>×</button></div></td>${SPR_DAYS.map((d,di)=>{const v=sprCell(w,di,i);const au=sprAuto(w,di,i);return `<td style="text-align:center"><select class="sprsel" data-cell="${esc(w.key+'|'+di+'|'+i)}" data-auto="${esc(au)}" aria-label="${d} kegiatan ${i+1} pekan ${w.p}" ${Store.ro?'disabled':''} style="min-width:72px${v!==au?';font-weight:700':''}"><option value="">–</option>${G.map(r=>`<option value="${r.id}" ${v===r.id?'selected':''}>${esc(r.n)}</option>`).join('')}</select></td>`}).join('')}</tr>`);first=false}
-   tr.push(`<tr><td colspan="${SPR_DAYS.length+1}"><button class="sm" data-act="spradd" data-key="${esc(w.key)}" ${Store.ro?'disabled':''}>+ kegiatan</button>${own&&W.findIndex(x=>x.key===w.key)>0?` <button class="sm" data-act="sprsame" data-key="${esc(w.key)}" ${Store.ro?'disabled':''}>Samakan dengan pekan sebelumnya</button>`:''}${!own&&K.length?' <span class="hint">sama dengan pekan sebelumnya (abu-abu); ubah untuk membuat isian pekan ini</span>':''}</td></tr>`);return tr.join('')}).join('')}).join('');
- return `<section class="sheet">${head('Sport Activities · '+kelompokPlan(),`Jadwal per pekan dari Alokasi Waktu, hari Selasa, Rabu, Kamis. Rombel bergiliran otomatis: setiap hari bergeser satu kegiatan dan berlanjut ke pekan berikutnya; ubah sel bila perlu (huruf tebal = diubah manual). Kegiatan pekan baru mengikuti pekan sebelumnya sampai diubah.${raBP(U.kelas)?' Baby School dan Playgroup memakai jadwal yang sama.':''}`,docActions('sportra'))}
+ const G=sprRb();const S=SPR();const sel=S.rb||[];const HM=sprHM();const H=sprHari();const K=sprKeg();const ro=Store.ro?'disabled':'';const W=sprWeeks();
+ const rbBox=sprRbAll().map(r=>`<label style="display:inline-flex;gap:6px;align-items:center;margin:0 14px 6px 0"><input type="checkbox" data-act="sprrb" data-id="${r.id}" ${G.some(x=>x.id===r.id)?'checked':''} ${ro}>${esc(r.n)}</label>`).join('');
+ const hmRows=HM.map((h,x)=>`<tr><td><b>${SPR_DN[x]}</b></td><td><select class="sprmode" data-x="${x}" aria-label="Isi hari ${SPR_DN[x]}" ${ro}><option value="g" ${h.m==='g'?'selected':''}>Kegiatan bergilir</option><option value="t" ${h.m==='t'?'selected':''}>Kegiatan tetap (semua rombel)</option><option value="" ${!h.m?'selected':''}>Tidak ada</option></select></td><td>${h.m==='t'?`<input class="sprtetap" data-x="${x}" value="${esc(h.k)}" aria-label="Kegiatan tetap hari ${SPR_DN[x]}" placeholder="mis. Senam" ${ro}>`:h.m==='g'?'<span class="hint">diisi di tabel kegiatan bergilir</span>':'<span class="hint">tidak ditulis di jadwal</span>'}</td></tr>`).join('');
+ const n=Math.max(K.length,1);
+ const kgRows=Array.from({length:n},(_,i)=>`<tr><td class="num">${i+1}</td><td><input class="sprkeg" data-i="${i}" value="${esc(K[i]||'')}" aria-label="Kegiatan ${i+1}" placeholder="${!K.length?'mis. Menangkap bola':''}" ${ro}></td>${H.map((x,d)=>{const v=sprBase(d,i);const au=sprAuto(d,i);return `<td style="text-align:center"><select class="sprsel" data-cell="${i}|${x}" data-auto="${esc(au)}" aria-label="${SPR_DN[x]} kegiatan ${i+1}" ${ro} style="min-width:72px${v!==au?';font-weight:700':''}"><option value="">–</option>${G.map(r=>`<option value="${r.id}" ${v===r.id?'selected':''}>${esc(r.n)}</option>`).join('')}</select></td>`}).join('')}<td><button class="x" data-act="sprdel" data-i="${i}" aria-label="Hapus kegiatan ${i+1}" ${Store.ro||!K.length?'disabled':''}>×</button></td></tr>`).join('');
+ const kgBox=H.length?`<div class="scroll"><table id="t-spr"><thead><tr><th class="w-xs">No</th><th class="w-l">Kegiatan</th>${H.map(x=>`<th class="w-xs">${SPR_DN[x]}</th>`).join('')}<th class="w-xs"></th></tr></thead><tbody>${kgRows}</tbody></table></div>
+ <div class="row" style="margin-top:8px;gap:14px;flex-wrap:wrap"><button class="sm" data-act="spradd" ${ro}>+ kegiatan</button><label style="display:inline-flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" data-act="sprgeser" ${sprGeser()?'checked':''} ${ro}>Pekan berikutnya melanjutkan giliran rombel</label></div>
+ <div class="hint" style="margin-top:4px">${sprGeser()?'Tabel ini menjadi pembagian pekan pertama tiap semester; pekan berikutnya bergeser sesuai giliran. Hapus centang jika pembagian rombel sama persis setiap pekan.':'Pembagian rombel sama persis setiap pekan.'} Pilihan rombel otomatis bergiliran; huruf tebal = diubah manual.</div>`:'<div class="hint">Tidak ada hari kegiatan bergilir. Pilih "Kegiatan bergilir" pada salah satu hari di atas.</div>';
+ return `<section class="sheet">${head('Sport Activities · '+kelompokPlan(),`Kegiatan sama setiap pekan, jadi cukup diisi sekali: pembagian hari dan daftar kegiatan bergilir. Jadwal semua pekan dibuat otomatis dari Alokasi Waktu.${raBP(U.kelas)?' Baby School dan Playgroup memakai jadwal yang sama.':''}`,docActions('sportra'))}
  <div class="card" style="margin-bottom:10px"><b style="font-size:13px">Rombel yang ikut</b> <span class="hint">urutan giliran mengikuti urutan rombel</span><div style="margin-top:6px">${rbBox}</div>${sel.length?'':'<div class="hint">Bawaan: semua rombel kelompok ini.</div>'}</div>
- ${W.length?`<div class="scroll"><table id="t-spr"><thead><tr><th class="w-xs">Semester</th><th class="w-xs">Pekan</th><th class="w-s">Tanggal</th><th class="w-l">Kegiatan</th>${SPR_DAYS.map(d=>`<th class="w-xs">${d}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="note">Isi <a href="#alokasi">Alokasi Waktu</a> dulu; baris pekan dibuat dari sana.</div>`}</section>`;
+ <div class="card" style="margin-bottom:10px"><b style="font-size:13px">Pembagian hari</b><div class="scroll" style="margin-top:6px"><table id="t-sprh"><thead><tr><th class="w-s">Hari</th><th class="w-m">Isi</th><th class="w-l">Kegiatan</th></tr></thead><tbody>${hmRows}</tbody></table></div></div>
+ <div class="card" style="margin-bottom:10px"><b style="font-size:13px">Kegiatan bergilir${H.length?' · '+H.map(x=>SPR_DN[x]).join(', '):''}</b><div style="margin-top:6px">${kgBox}</div></div>
+ ${W.length?`<details><summary style="cursor:pointer;font-weight:600;font-size:14px">Lihat jadwal semua pekan (${W.length} pekan)</summary><div class="scroll" style="margin-top:8px">${sprTable()}</div></details>`:`<div class="note">Isi <a href="#alokasi">Alokasi Waktu</a> dulu; pekan dan tanggal jadwal dibuat dari sana.</div>`}</section>`;
 }
 function buildSportRA(){
- const W=sprWeeks().filter(w=>sprKeg(w.key).some(filled));const rn=id=>esc(rbName(id));const th='background:#f9cb9c;text-align:center;font-weight:bold';
- const body=['1','2'].map(sem=>{const Ws=W.filter(w=>w.sem===sem);if(!Ws.length)return '';const nSem=Ws.reduce((t,w)=>t+sprKeg(w.key).filter(filled).length,0);let first=true;
-  return Ws.map(w=>{const K=sprKeg(w.key);const idx=K.map((k,i)=>i).filter(i=>filled(K[i]));return idx.map((i,j)=>{const r=`<tr>${first?`<td rowspan="${nSem}" style="text-align:center;vertical-align:middle">${sem==='2'?'II':'I'}</td>`:''}${j===0?`<td rowspan="${idx.length}" style="text-align:center;vertical-align:middle">${w.p}</td><td rowspan="${idx.length}" style="text-align:center;vertical-align:middle">${esc(w.tgl)}</td>`:''}<td style="text-align:left">${esc(K[i])}</td>${SPR_DAYS.map((d,di)=>`<td style="text-align:center">${rn(sprCell(w,di,i))}</td>`).join('')}</tr>`;first=false;return r}).join('')}).join('')}).join('');
- return `<div class="doc"><p style="text-align:center;font-weight:bold;font-size:13pt;margin:0 0 4pt">Sport Activities Schedules</p><p style="margin:0 0 6pt">Kelompok : ${esc(kelompokPlan())} · Tahun Ajaran ${esc(tahunLabel())}</p>
- ${W.length?`<table style="width:100%"><tr><td style="${th};width:10%">Semester</td><td style="${th};width:8%">Pekan</td><td style="${th};width:18%">Tanggal</td><td style="${th}">Kegiatan</td>${SPR_DAYS.map(d=>`<td style="${th};width:11%">${d}</td>`).join('')}</tr>${body}</table>`:'<p>Belum ada kegiatan.</p>'}</div>`;
+ const t=sprTable();
+ return `<div class="doc land">${LAND}<p style="text-align:center;font-weight:bold;font-size:13pt;margin:0 0 4pt">Sport Activities Schedules</p><p style="margin:0 0 6pt">Kelompok : ${esc(kelompokPlan())} · Tahun Ajaran ${esc(tahunLabel())}</p>
+ ${t&&sprDone()?t:'<p>Belum ada kegiatan.</p>'}</div>`;
 }
 function vTujuanRA(){
  const subs=STEPS().filter(x=>x.sub==='tujuan');const info={ttp:()=>`${DOM6.reduce((t,[d])=>t+ttpList(d).length,0)} tujuan · 6 domain · kode E.1, A.1, K.1, B.1, S.1, F.1`,tp:()=>`${TPL().length} TP · turunan Capaian Pembelajaran · dikelompokkan per domain · kode 1, 2, 3, …`};
@@ -2859,8 +2873,9 @@ const closeModal=()=>{$('modal').classList.remove('on');modalFn=null;render()};
 
 /* ================= events ================= */
 const onField=(el,isChange)=>{
- if(el.classList&&el.classList.contains('sprkeg')){if(!isChange||Store.ro)return;const i=+el.dataset.i;sprSetKeg(el.dataset.key,L=>{while(L.length<=i)L.push('');L[i]=el.value.trim()});render();return}
- if(el.classList&&el.classList.contains('sprsel')){if(!isChange||Store.ro)return;const S=SPR();S.ov=S.ov||{};const k=el.dataset.cell;if(el.value===el.dataset.auto)delete S.ov[k];else S.ov[k]=el.value;Store.touch('sportra');render();return}
+ if(el.classList&&el.classList.contains('sprkeg')){if(!isChange||Store.ro)return;const S=SPR();const i=+el.dataset.i;const L=[...sprKeg()];while(L.length<=i)L.push('');L[i]=el.value.trim();S.keg=L;Store.touch('sportra');render();return}
+ if(el.classList&&el.classList.contains('sprsel')){if(!isChange||Store.ro)return;const S=SPR();S.pb=Object.assign({},S.pb);const k=el.dataset.cell;if(el.value===el.dataset.auto)delete S.pb[k];else S.pb[k]=el.value;Store.touch('sportra');render();return}
+ if(el.classList&&(el.classList.contains('sprmode')||el.classList.contains('sprtetap'))){if(!isChange||Store.ro)return;const S=SPR();const x=+el.dataset.x;const cur=sprHM()[x];S.hm=Object.assign({},S.hm);S.hm[x]=el.classList.contains('sprmode')?{m:el.value,k:cur.k}:{m:cur.m,k:el.value.trim()};Store.touch('sportra');render();return}
  if(el.classList&&el.classList.contains('obstp')){if(!isChange||Store.ro)return;const O=Store.get(el.dataset.sec);const o=O.list.find(x=>x.id===el.dataset.id);if(!o)return;o.tp=el.value;const t=tpOf(el.value);if(t&&t.d){const F=FOCUS.find(f=>f.d+' – '+f.n===t.d);if(F)o.f=F.id}Store.touch(el.dataset.sec);render();return}
  if(el.dataset.tpsync){if(isChange){const[m,e]=el.dataset.tpsync.split('|');syncTP(m,e,el.value);render()}return}
  if(!el.dataset.s||!el.dataset.p||Store.ro)return;
@@ -2873,7 +2888,7 @@ const onField=(el,isChange)=>{
 document.addEventListener('input',e=>{const el=e.target;if(el.matches('[data-s][data-p]')&&el.tagName!=='SELECT'&&el.type!=='checkbox')onField(el,false)});
 document.addEventListener('change',e=>{const el=e.target;
  if(el.id==='selmurid'){U.murid=el.value;render();return}
- if(el.matches('.sprkeg,.sprsel')){onField(el,true);return}
+ if(el.matches('.sprkeg,.sprsel,.sprmode,.sprtetap')){onField(el,true);return}
  if(el.matches('select.acttpsel')){if(Store.ro)return;const sec=el.dataset.kind+'.'+el.dataset.st;const A=Store.get(sec);const r=(A.rows||[]).find(x=>x.id===el.dataset.id);if(!r)return;r.tps=el.value?[el.value]:[];r.tp='';Store.touch(sec);render();return}
  if(el.matches('[data-tpsync]')){onField(el,true);return}
  if(el.matches('select.obstp')){onField(el,true);return}
@@ -2949,9 +2964,9 @@ const ACT={
  tkasave:()=>{if(!tkaEd||Store.ro)return;const L=tkaNumber(tkaEd.k,tkaEd.sem,[...new Set(tkaClean(($('tkata')||{}).value))]).filter((t,i,a)=>a.findIndex(x=>tkaBody(x)===tkaBody(t))===i);const T=TKAD();T.by=T.by||{};T.by[tkaEd.k+'|'+tkaEd.sem]=L;Store.touch('g|tptka');toast(`${L.length} TP TKA tersimpan untuk ${KNAME[tkaEd.k]} · Semester ${ROMS[tkaEd.sem]}.`);tkaEd=null;closeModal()},
  ttpedit:b=>{const d=b.dataset.d;if(!DOM6.some(x=>x[0]===d))return;ttpEd={d,txt:ttpList(d).join('\n')};openModal('Tujuan Tahap Perkembangan · '+d,ttpEditView,`<button class="pri sm" data-act="ttpsave">Simpan daftar</button>`)},
  ttpsave:()=>{if(!ttpEd||Store.ro)return;const raw=tkaClean(($('ttpta')||{}).value);const seen=new Set();const L=ttpNumber(ttpEd.d,raw).filter(t=>{const k=ttpBody(t).toLowerCase();if(seen.has(k))return false;seen.add(k);return true});const T=TTPD();T.by=T.by||{};T.by[ttpEd.d]=L;Store.touch('ttp');toast(`${L.length} tujuan ${ttpEd.d} tersimpan untuk ${kelasName()}.`);ttpEd=null;closeModal()},
- spradd:b=>{if(Store.ro)return;sprSetKeg(b.dataset.key,L=>{if(!L.length)L.push('');L.push('')});render()},
- sprdel:b=>{if(Store.ro)return;sprSetKeg(b.dataset.key,L=>L.splice(+b.dataset.i,1));render()},
- sprsame:b=>{if(Store.ro)return;const S=SPR();if(S.wk&&S.wk[b.dataset.key]){delete S.wk[b.dataset.key].keg;Store.touch('sportra')}render()},
+ spradd:b=>{if(Store.ro)return;const S=SPR();const L=[...sprKeg()];if(!L.length)L.push('');L.push('');S.keg=L;Store.touch('sportra');render()},
+ sprdel:b=>{if(Store.ro)return;const S=SPR();const i=+b.dataset.i;const L=[...sprKeg()];L.splice(i,1);S.keg=L;const pb={};Object.entries(S.pb||{}).forEach(([k,v])=>{const [r,x]=k.split('|');const n=+r;if(n<i)pb[k]=v;else if(n>i)pb[(n-1)+'|'+x]=v});S.pb=pb;Store.touch('sportra');render()},
+ sprgeser:b=>{if(Store.ro)return;const S=SPR();S.geser=!!b.checked;Store.touch('sportra');render()},
  sprrb:b=>{if(Store.ro)return;const S=SPR();const cur=(S.rb&&S.rb.length?S.rb:sprRbDef());const id=b.dataset.id;const nx=b.checked?[...new Set([...cur,id])]:cur.filter(x=>x!==id);S.rb=sprRbAll().map(r=>r.id).filter(x=>nx.includes(x));Store.touch('sportra');render()},
  pickdom:b=>{const st=b.dataset.st,d=b.dataset.d;MXSAME=false;openModal('Pilih tujuan · '+d,()=>domPicker(st,d))},
  pickttp:b=>{const st=b.dataset.st,d=b.dataset.d;MXSAME=false;openModal('Pilih Tujuan Tahap Perkembangan · '+d,()=>ttpPicker(st,d))},
