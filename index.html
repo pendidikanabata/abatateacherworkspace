@@ -1922,7 +1922,7 @@ function buildModulProyek(stId,g){
  const b0=box(0),b1=box(1),b2=box(2),b3=box(3);
  return fDoc('proyek',sem,`
  <p style="background:${FC.hijau};text-align:center"><b>MODUL PROYEK</b></p><p>&nbsp;</p>
- <table class="nob" style="width:100%">${idRow('Nama Satuan Pendidikan',esc(I.satuan))}${idRow('Kelas/Fase',esc(ROMAN[kelasNum()]||''))}${idRow('Tema',esc(s.tema||''))}${idRow('Sub Tema',esc(s.subtema||''))}${idRow('Topik',esc(s.topik||''))}${idRow('Sub Topik',esc(s.st||''))}${idRow('Tanggal Pelaksanaan',esc(tglTxt(s.tgl)))}${idRow('Alokasi Waktu',esc((s.p||'')+' Pekan'))}</table>
+ <table class="nob" style="width:100%">${idRow('Nama Satuan Pendidikan',esc(I.satuan))}${idRow('Kelas/Fase',esc(ROMAN[kelasNum()]||''))}${G&&projPerMapel()?idRow('Mata Pelajaran',esc(G.label)):''}${idRow('Tema',esc(s.tema||''))}${idRow('Sub Tema',esc(s.subtema||''))}${idRow('Topik',esc(s.topik||''))}${idRow('Sub Topik',esc(s.st||''))}${idRow('Tanggal Pelaksanaan',esc(tglTxt(s.tgl)))}${idRow('Alokasi Waktu',esc((s.p||'')+' Pekan'))}</table>
  ${hd('A.','DIMENSI PROFIL LULUSAN')}${(c.dpl||[]).length?fol((c.dpl||[]).map(esc),1):fpar('&nbsp;')}<p>&nbsp;</p>
  ${hd('B.','CAPAIAN PEMBELAJARAN')}
  <div style="margin-left:18pt"><table style="width:100%"><tr><td style="background:${FC.oranye};text-align:center;width:50%"><b>Mata Pelajaran</b></td><td style="background:${FC.oranye};text-align:center"><b>Deskripsi Capaian</b></td></tr>
