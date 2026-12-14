@@ -109,7 +109,7 @@ td.cur{background:#f2f8f4}
 .status{display:flex;gap:4px;flex-wrap:wrap}
 .status span{font-size:11.5px;padding:2px 7px;border-radius:6px;background:var(--line);color:var(--mute);white-space:nowrap}
 .status span.d{background:var(--g);color:#fff}.status span.c{background:var(--o);color:#fff}
-.doc{background:#fff;color:#111;border-radius:6px;padding:28px 34px;font-family:"Times New Roman",Times,serif;font-size:15px;line-height:1.45;text-align:justify;border:1px solid var(--line);max-height:68vh;overflow:auto}
+.doc{background:#fff;color:#111;border-radius:6px;padding:28px 12.1%;font-family:"Times New Roman",Times,serif;font-size:15px;line-height:1.45;text-align:justify;border:1px solid var(--line);max-height:68vh;overflow:auto}
 .doc h4{text-align:center;margin:0 0 12px;font-size:17px}
 .doc table{border-collapse:collapse;font-size:14px;margin:6px 0 10px}
 .doc td,.doc th{border:1px solid #444;color:#111;background:#fff;position:static;padding:5px 7px;font-size:14px;font-weight:400}
@@ -121,8 +121,9 @@ td.cur{background:#f2f8f4}
 .doc input.ckdoc{width:90px;padding:3px 6px;border:1px solid #c9d3cc;border-radius:6px;font:inherit}
 
 .doc.fmt{font-size:13.4px;line-height:1.3;padding:0 0 18px}
+.doc.land{padding-left:8.55%;padding-right:8.55%}/* 2,54 cm pada A4 mendatar (29,7 cm) */
 .doc.fmt .kop{display:block;width:100%;margin:0 0 16px}
-.doc.fmt .fmtb{padding:0 34px}
+.doc.fmt .fmtb{padding:0 12.1%}/* = margin 2,54 cm pada kertas A4 (21 cm), sama dengan Word/PDF */
 .doc.fmt p{margin:0}
 .doc .li{display:flex;margin:0}
 .doc .li .ln{flex:0 0 auto;min-width:1.9em}.li .lt{flex:1 1 auto;min-width:0}
@@ -134,7 +135,7 @@ td.cur{background:#f2f8f4}
 .doc.fmt td,.doc.fmt th{border:1px solid #000;padding:2px 5px;vertical-align:top;font-size:inherit;background:transparent;line-height:1.3;color:#000}
 .doc.fmt table.nob td{border:0}
 .doc.fmt table.nob td.bx{border:1px solid #000}
-.doc.fmt .pb{border-top:1px dashed #b5b5b5;margin:16px -34px 14px;height:0}
+.doc.fmt .pb{border-top:1px dashed #b5b5b5;margin:16px -15.96% 14px;height:0}
 .pdfbox .doc.fmt .pb{border:0;margin:0}
 .pdfbox{position:absolute;left:0;top:0;z-index:1;background:#fff;color:#000}
 .pdfbox .doc{max-height:none!important;overflow:visible!important;border:0!important;padding:0!important;border-radius:0!important;box-shadow:none!important}
