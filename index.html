@@ -2108,7 +2108,7 @@ function buildModulSentra(n,rowId){
  /* baris Tujuan Pembelajaran = Tujuan Tahap Perkembangan (kode huruf domain: E.1 …) + TP dari Capaian Pembelajaran (nomor urut); baris Tujuan Sentra = nomor urut */
  const ttpItems=DOM6.flatMap(([d])=>ttpSel(r.st,d).map(x=>fli(esc(x.c),esc(x.t.replace(/[\s.;,]+$/,''))+' ('+d+')')));
  const subLab=(t,i)=>`<p style="margin:${i?'6pt':'0'} 0 2pt"><b>${t}:</b></p>`;
- const tpHtml=()=>{const g=[];if(ttpItems.length)g.push(subLab('Tujuan Tahap Perkembangan',g.length)+ttpItems.join(''));if(!isRaBP()&&tps.length)g.push(subLab('Tujuan Pembelajaran',g.length)+fol(tps.map(esc)));return g.join('')||'&nbsp;'};
+ const tpHtml=()=>(ttpItems.join('')+(!isRaBP()&&tps.length?fol(tps.map(esc)):''))||'&nbsp;';
  const tsHtml=()=>{const a=fLines(F.Tujuan_Sentra);return a.length?fol(a.map(esc)):'&nbsp;'};
  const dKeys=[...dRows];if(!dKeys.includes('D:Tujuan Pembelajaran')){const i=dKeys.indexOf('D:Tujuan Sentra');dKeys.splice(i<0?0:i,0,'D:Tujuan Pembelajaran')}if(!dKeys.includes('D:Tujuan Sentra'))dKeys.splice(dKeys.indexOf('D:Tujuan Pembelajaran')+1,0,'D:Tujuan Sentra');
  const dHtml=dKeys.map(k=>{const lab=k.slice(2);if(k==='D:Tujuan Pembelajaran')return tr('Tujuan Pembelajaran',tpHtml(),'',27);if(k==='D:Tujuan Sentra')return tr('Tujuan Sentra',tsHtml(),'',27);if(lab==='Capaian Pembelajaran'&&isRaBP())return '';return tr(lab,sRender(fm[k],F),'',27)}).join('');
