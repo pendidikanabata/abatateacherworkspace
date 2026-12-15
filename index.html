@@ -1220,7 +1220,7 @@ function vCapaian(){
   if(!its.length)return `<tr>${lead}<td colspan="${2+ks.length}" class="muted">Belum ada baris. Klik + Baris.</td><td></td></tr>`;
   return its.map((it,ii)=>{const p='rows#'+r.id+'.items#'+it.id;const mine=tps.filter(t=>t.el===it.id);
    return `<tr>${ii===0?lead:''}<td>${ta(sec,p+'.kompetensi',{label:'Kompetensi'})}</td><td>${ta(sec,p+'.ruang',{label:'Ruang Lingkup'})}</td>${ks.map(k=>k===U.kelas?`<td class="cur">${ta(sec,p+'.tpo.'+k,{label:'Tujuan Pembelajaran '+KNAME[k],ph:'Satu TP per baris',h:80})}${mine.length?`<div style="margin-top:4px">${mine.map(t=>`<span class="chip">${esc(t.k)}</span>`).join(' ')}</div>`:''}</td>`:`<td>${ta(sec,p+'.tpo.'+k,{label:'TP '+KNAME[k],ph:'Satu TP per baris'})}</td>`).join('')}<td><button class="x" data-act="delitem" data-r="${r.id}" data-id="${it.id}" aria-label="Hapus baris">×</button></td></tr>`}).join('')}).join('');
- return `<section class="sheet">${head('Capaian Pembelajaran'+(cv==='abk'?' · ABK':hasABK()?' · Reguler':''),`${cv==='abk'?'<b>Capaian khusus murid ABK</b> (disesuaikan dari capaian reguler). TP kolom kelas ini menjadi <b>TP ABK</b> di langkah 3 dan dapat dipilih di Matrix. ':''}<b>Capaian per fase:</b> cukup diisi atau diunggah sekali, langsung terbaca di semua ${isRA()?'kelompok':'kelas'} Fase ${esc(fase())} (${esc(faseKs().map(k=>KNAME[k]).join(', '))}). Kolom: Elemen, Capaian, Kompetensi, Ruang Lingkup, dan Tujuan Pembelajaran per ${isRA()?'kelompok':'kelas'}. Kolom TP <b>${esc(kelasName())}</b> otomatis menjadi TP berkode <b>${tpPrefix()}.urutan</b> di langkah 3.${isRA()?' Di RA capaian dan TP disusun gabungan, tidak per mapel.':''}`,copyBtn('t-cp'))}
+ return `<section class="sheet">${head('Capaian Pembelajaran'+(cv==='abk'?' · ABK':hasABK()?' · Reguler':''),`${cv==='abk'?'<b>Capaian khusus murid ABK</b> (disesuaikan dari capaian reguler). TP kolom kelas ini menjadi <b>TP ABK</b> di langkah 3 dan dapat dipilih di Matrix. ':''}<b>Capaian per fase:</b> cukup diisi atau diunggah sekali, langsung terbaca di semua ${isRA()?'kelompok':'kelas'} Fase ${esc(fase())} (${esc(faseKs().map(k=>KNAME[k]).join(', '))}). Kolom: Elemen, Capaian, Kompetensi, Ruang Lingkup, dan Tujuan Pembelajaran per ${isRA()?'kelompok':'kelas'}. Kolom TP <b>${esc(kelasName())}</b> otomatis menjadi TP berkode <b>${tpPrefix()}.urutan</b> di langkah 3.${isRA()?' Di RA capaian dan TP disusun gabungan, tidak per mapel.':''}`,`${docActions('cp|'+(isRA()?'all':m.id)+'|'+cv)}${isRA()?'':`<button class="sm" data-act="dlword" data-k="cp|all|${cv}" title="Satu dokumen berisi Capaian Pembelajaran semua mapel">Unduh Word semua mapel</button>`}`)}
  ${cpFileBar(false)}
  ${vTabs('setcpv')}${isRA()?'':mTabs()}
  ${fld('Karakteristik Materi'+(isRA()?'':' · '+m.n),ta(sec,'kar',{ph:'Karakteristik materi mata pelajaran ini (masuk ke Modul Ajar bagian Identifikasi)',label:'Karakteristik Materi'}))}
@@ -1684,6 +1684,18 @@ function buildKKTPDoc(stId,abk){
  <table class="small"><tr><th style="width:12%">Mata Pelajaran</th><th style="width:6%">Kode TP</th><th style="width:22%">Tujuan Pembelajaran</th>${SOLO.map((x,i)=>`<th>Skor ${i+1}<br>${esc(x[0])}<br><i style="font-weight:400">${esc(x[1])}</i></th>`).join('')}</tr>
  ${body||'<tr><td colspan="7">Belum ada TP di Matrix sub topik ini.</td></tr>'}</table>
  ${sign('Kepala Sekolah',KEPSEK().nama,KEPSEK().niy,'Guru Pengampu',gm.nama,gm.niy)}</div>`;
+}
+
+/* ---------- Dokumen Capaian Pembelajaran (isian yang sudah ada, per fase) ---------- */
+function buildCPDoc(mid,v){
+ v=v==='abk'?'abk':'reg';const ks=isRA()?faseKs().filter(k=>!raBP(k)):faseKs();const ms=mid==='all'?MAP():MAP().filter(m=>m.id===mid);
+ const one=m=>{const C=Store.get(capSec(m.id,v));
+  const rows=(C.rows||[]).filter(r=>filled(r.elemen)||filled(r.deskripsi)||cpItems(r).some(it=>filled(it.kompetensi)||filled(it.ruang)||ks.some(k=>filled((it.tpo||{})[k]))));
+  const body=rows.map(r=>{const its=cpItems(r).length?cpItems(r):[{}];const n=its.length;return its.map((it,i)=>`<tr>${i===0?`<td rowspan="${n}"><b>${esc(r.elemen||'')}</b></td><td rowspan="${n}" style="text-align:left">${br(r.deskripsi||'')}</td>`:''}<td style="text-align:left">${br(it.kompetensi||'')}</td><td style="text-align:left">${br(it.ruang||'')}</td>${ks.map(k=>`<td style="text-align:left">${br((it.tpo||{})[k]||'')}</td>`).join('')}</tr>`).join('')}).join('');
+  return `${ms.length>1?`<p style="font-weight:bold;font-size:12pt;margin:12pt 0 4pt">${esc(m.n)}</p>`:''}${filled(C.kar)?`<p style="margin:0 0 6pt;text-align:justify"><b>Karakteristik Materi:</b> ${br(C.kar)}</p>`:''}
+  <table class="small"><tr><th style="width:12%">Elemen</th><th style="width:24%">Capaian Pembelajaran</th><th style="width:10%">Kompetensi</th><th style="width:14%">Ruang Lingkup</th>${ks.map(k=>`<th>Tujuan Pembelajaran ${esc(KNAME[k])}</th>`).join('')}</tr>
+  ${body||`<tr><td colspan="${4+ks.length}">Belum ada isian Capaian Pembelajaran.</td></tr>`}</table>`};
+ return `<div class="doc land">${LAND}${kop('CAPAIAN PEMBELAJARAN'+(v==='abk'?' – ABK':''),[['Satuan Pendidikan',esc(ID().satuan)],['Mata Pelajaran',esc(isRA()?'Pembelajaran RA':ms.length>1?'Semua mata pelajaran':(ms[0]||{}).n||'')],['Fase',esc(fase()+' ('+ks.map(k=>KNAME[k]).join(', ')+')')],['Tahun Ajaran',esc(tahunLabel())]])}${ms.map(one).join('')}</div>`;
 }
 
 /* ---------- Rekapitulasi Asesmen (pengganti Instrumen Asesmen Formatif) ---------- */
@@ -2877,6 +2889,7 @@ function vPeriksa(){
 /* ================= documents: build by key ================= */
 function docByKey(k){const p=k.split('|');
  if(p[0]==='proyek'){const g=p.slice(2).join('|');return [`Modul Proyek - ${stInfo(p[1]).st}${g&&projPerMapel()?' - '+atpGLabel(g):''}`,buildModulProyek(p[1],g)]}
+ if(p[0]==='cp')return [`Capaian Pembelajaran - ${p[1]==='all'?(isRA()?'RA':'Semua Mapel'):mapelN(p[1])} - Fase ${fase()}${p[2]==='abk'?' - ABK':''}`,buildCPDoc(p[1],p[2])];
  if(p[0]==='leger')return [`Leger Nilai - ${kelasName()} - Semester ${ROMS[p[1]]||p[1]}`,buildLegerDoc(p[1],p[2]||'all')];
  if(p[0]==='rekap')return [`Daftar Nilai Asesmen${p[5]==='abk'?' ABK':''} - ${mapelN(p[1])} - ${kelasName()} - Semester ${p[3]}`,buildRekapDoc(p[1],p[2],p[3],p[4]||'',p[5]==='abk'?'abk':'reg')];
  if(p[0]==='ajar')return [`Modul Ajar - ${ajarDocLabel(p[1],p[2])}`,buildModulAjar(p[1],p[2],p.slice(3).join('|'))];
