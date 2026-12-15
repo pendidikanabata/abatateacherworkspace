@@ -1679,10 +1679,12 @@ function vKKTP(){
 
 function buildKKTPDoc(stId,abk,blank){
  const s=stInfo(stId);const K=Store.get(abk?'kktpabk':'kktp');const ts=kkTPs(stId,abk);const ms=[...new Set(ts.map(t=>t.m))];const gm=myGuru();
- const body=ms.map(m=>{const tm=ts.filter(t=>t.m===m);return tm.map((t,i)=>{const v=(K.st[stId]||{})[t.id]||[];return `<tr>${i===0?`<td rowspan="${tm.length}"><b>${esc(mapelN(m))}</b></td>`:''}<td style="text-align:center">${esc(t.k)}</td><td>${esc(t.t)}</td>${[0,1,2,3].map(n=>blank?'<td style="height:64pt">&nbsp;</td>':`<td>${br(v[n]||'')}</td>`).join('')}</tr>`}).join('')}).join('');
+ /* Instrumen Asesmen (blank): huruf 11 pt agar jelas terbaca, kolom indikator skor kosong untuk catatan anekdotal */
+ const F=blank?'font-size:11pt;line-height:1.3;':'';const st=x=>(F+x)?` style="${F}${x}"`:'';
+ const body=ms.map(m=>{const tm=ts.filter(t=>t.m===m);return tm.map((t,i)=>{const v=(K.st[stId]||{})[t.id]||[];return `<tr>${i===0?`<td rowspan="${tm.length}"${st('')}><b>${esc(mapelN(m))}</b></td>`:''}<td${st('text-align:center')}>${esc(t.k)}</td><td${st('')}>${esc(t.t)}</td>${[0,1,2,3].map(n=>blank?`<td${st('height:64pt')}>&nbsp;</td>`:`<td>${br(v[n]||'')}</td>`).join('')}</tr>`}).join('')}).join('');
  return `<div class="doc land">${LAND}${kop((blank?'INSTRUMEN ASESMEN':'KRITERIA KETERCAPAIAN TUJUAN PEMBELAJARAN (KKTP)')+(abk?' – ABK':''),[['Satuan Pendidikan',esc(ID().satuan)],['Kelas',esc(kelasName()+' · Fase '+fase())],['Semester',esc(ROMS[String(s.sem||'1')]||s.sem||'')],['Sub Topik',esc(s.st+(s.tgl?' · '+tglTxt(s.tgl):''))],['Pekan',esc((s.start||'')+'–'+(s.end||''))]])}
- <table class="small"><tr><th style="width:12%">Mata Pelajaran</th><th style="width:6%">Kode TP</th><th style="width:22%">Tujuan Pembelajaran</th>${SOLO.map((x,i)=>`<th${blank?' style="width:15%"':''}>Skor ${i+1}<br>${esc(x[0])}<br><i style="font-weight:400">${esc(x[1])}</i></th>`).join('')}</tr>
- ${body||'<tr><td colspan="7">Belum ada TP di Matrix sub topik ini.</td></tr>'}</table>
+ <table class="small"><tr><th${st('width:12%')}>Mata Pelajaran</th><th${st('width:6%')}>Kode TP</th><th${st('width:22%')}>Tujuan Pembelajaran</th>${SOLO.map((x,i)=>`<th${st(blank?'width:15%':'')}>Skor ${i+1}<br>${esc(x[0])}<br><i style="font-weight:400">${esc(x[1])}</i></th>`).join('')}</tr>
+ ${body||`<tr><td colspan="7"${st('')}>Belum ada TP di Matrix sub topik ini.</td></tr>`}</table>
  ${sign('Kepala Sekolah',KEPSEK().nama,KEPSEK().niy,'Guru Pengampu',gm.nama,gm.niy)}</div>`;
 }
 
