@@ -1566,6 +1566,12 @@ const mmInfo=(kind,stId,rowId)=>{const s=stInfo(stId);if(!s)return null;const r=
  const tgl=kind==='halaqah'?pekanJumat(pr):(pr?fmtRange(pr.a,pr.b):'');
  return {s,r,tps,key,mp,kar,ment,tgl}};
 const mmTitle=(kind,stId,rowId)=>{const x=mmInfo(kind,stId,rowId);if(!x)return 'Modul Ajar';return `Modul Ajar ${kind==='halaqah'?(x.ment?'PAI-Mentoring':'PAI'):x.mp} - ${kelasName()} - Pekan ${x.r.pekan||''} - ${x.s.st}`};
+/* TP di modul selalu diawali "Murid mampu" (teks isian TP tidak diubah) */
+const tpMampu=t=>{let x=String(t||'').trim();if(!x)return x;
+ if(/^anak\s+(mampu|dapat)\b/i.test(x))return x.charAt(0).toUpperCase()+x.slice(1);
+ x=x.replace(/^(murid|peserta\s+didik|siswa)\s+(mampu|dapat|bisa)\s+/i,'').replace(/^(mampu|dapat|bisa)\s+/i,'');
+ const w=x.split(/\s+/)[0]||'';const acr=w.length>1&&w===w.toUpperCase()&&/[A-Z]/.test(w);
+ return 'Murid mampu '+(acr?x:x.charAt(0).toLowerCase()+x.slice(1))};
 function buildModulMapel(kind,stId,rowId){
  const x=mmInfo(kind,stId,rowId);if(!x)return '';const {s,r,tps}=x;const C=MM_CFG[x.key];const I=ID();const gm=myGuru();const sem=String(s.sem||'1');
  const ms=[...new Set(tps.map(t=>t.m))];const multi=ms.length>1;
@@ -1574,7 +1580,7 @@ function buildModulMapel(kind,stId,rowId){
  const dRow=(l,v)=>`<tr><td style="width:20%;text-align:left">${l}</td><td style="width:3%">:</td><td colspan="3">${v}</td></tr>`;
  const cp=fCP(stId,ms,tps);
  const cpCell=cp.length?cp.map(([m,rs])=>`${multi?`<p><b>${esc(mapelN(m))}</b></p>`:''}${rs.map(c=>fpar(`Elemen ${esc(c.elemen)}: ${br(c.deskripsi)}`,'text-align:justify')).join('')}`).join(''):'&nbsp;';
- const tpCell=(tps.length?tps.map(t=>fli(esc(multi?tpLabel(t):t.k),esc(t.t),0,'540')).join(''):'')||'&nbsp;';
+ const tpCell=(tps.length?tps.map(t=>fli(esc(multi?tpLabel(t):t.k),esc(tpMampu(t.t)),0,'540')).join(''):'')||'&nbsp;';
  const dash=(txt,l=1)=>filled(txt)?fItems(txt,l,'-'):fli('-','&nbsp;',l);
  const sub=t=>fpar(esc(t),'margin-left:18pt');
  const alat=kind==='math'?actDays('math').map(i=>sub(DAYS[i])+dash(r['a'+i])).join(''):kind==='sport'?SPORT_LOC.map((L,i)=>i===3&&!filled(r.a3)?'':sub(L)+dash(r['a'+i])).join(''):dash(r.a4);
@@ -1888,7 +1894,7 @@ function buildModulAjar(stId,tgl,g){
   ...(pm?[['Judul Proyek',esc(c.judul||'')],['Deskripsi Proyek',br(c.desk)]].filter(x=>filled(x[1])):[]),
   ['Semester',sem==='2'?'II (Dua)':'I (Satu)'],['Alokasi waktu',esc(rows[0]?(rows[0].tgl||atpDayLabel(rows[0])):String(tgl).replace(/^id:.*/,''))]];
  const kar=fLines(I.karMurid);
- const tpCell=ms.map(m=>{const ts=tps.filter(t=>t.m===m);const ta=tpsA.filter(t=>t.m===m);if(!ts.length&&!ta.length)return '';const li=a=>a.map(t=>fli(esc(t.k),esc(t.t),0,'540')).join('');return `<p><b>${esc(mapelN(m))}</b></p>${ta.length&&ts.length?'<p><i>TP Reguler</i></p>':''}${li(ts)}${ta.length?`<p><i>TP ABK</i></p>${li(ta)}`:''}`}).filter(Boolean).join('<p>&nbsp;</p>');
+ const tpCell=ms.map(m=>{const ts=tps.filter(t=>t.m===m);const ta=tpsA.filter(t=>t.m===m);if(!ts.length&&!ta.length)return '';const li=a=>a.map(t=>fli(esc(t.k),esc(tpMampu(t.t)),0,'540')).join('');return `<p><b>${esc(mapelN(m))}</b></p>${ta.length&&ts.length?'<p><i>TP Reguler</i></p>':''}${li(ts)}${ta.length?`<p><i>TP ABK</i></p>${li(ta)}`:''}`}).filter(Boolean).join('<p>&nbsp;</p>');
  const pk=String(cfg.praktik||'');const pend=((pk.match(/Pendekatan[^:\n]*:\s*([^\n]+)/i)||[])[1]||'Deep Learning').trim();const model=((pk.match(/Model[^:\n]*:\s*([^\n]+)/i)||[])[1]||'Islamic Project Based Learning').trim();
  const setting=fLines(cfg.setting).filter(x=>!/^setting lingkungan:?$/i.test(x));const setL=setting.length?setting:['Duduk melingkar (circle time)','Duduk berkelompok','Duduk secara individu'];
  const awal=fLines(cfg.awal);const awalL=awal.length?awal:['Guru bersama murid duduk melingkar, mengecek kehadiran dan menanyakan kabar.',"Membaca do'a sebelum belajar",'Guru menyampaikan tujuan dan prosedur pembelajaran.','Guru dan murid membuat kesepakatan bersama.'];
@@ -1939,7 +1945,7 @@ function buildModulProyek(stId,g){
  ${cp.length?cp.map(([m,rs])=>`<tr><td>${esc(mapelN(m))}</td><td>${rs.map(r=>`Elemen ${esc(r.elemen)}: ${br(r.deskripsi)}`).join('<br><br>')}</td></tr>`).join(''):'<tr><td>&nbsp;</td><td>&nbsp;</td></tr>'}</table></div>
  ${hd('C.','TUJUAN PEMBELAJARAN')}
  <div style="margin-left:18pt"><table style="width:100%"><tr><td style="background:${FC.oranye};text-align:center;width:50%"><b>Tujuan</b></td><td style="background:${FC.oranye};text-align:center"><b>Essential Question</b></td></tr>
- <tr><td>${ms.map(m=>`<p><b>${esc(mapelN(m))}</b></p>${tps.filter(t=>t.m===m).map(t=>fli(esc(t.k),esc(t.t),0,'540')).join('')}`).join('<p>&nbsp;</p>')||'&nbsp;'}</td><td>${eqs.length?fol(eqs.map(([m,q])=>`${ms.length>1?`<b>${esc(mapelN(m))}:</b> `:''}${br(q)}`)):'&nbsp;'}</td></tr></table></div>
+ <tr><td>${ms.map(m=>`<p><b>${esc(mapelN(m))}</b></p>${tps.filter(t=>t.m===m).map(t=>fli(esc(t.k),esc(tpMampu(t.t)),0,'540')).join('')}`).join('<p>&nbsp;</p>')||'&nbsp;'}</td><td>${eqs.length?fol(eqs.map(([m,q])=>`${ms.length>1?`<b>${esc(mapelN(m))}:</b> `:''}${br(q)}`)):'&nbsp;'}</td></tr></table></div>
  ${hd('D.','ASESMEN PROYEK')}${fli('1.','<b>Ketercapaian Tujuan</b>',1)}
  <div style="margin-left:36pt">${fKKTP(tps,stId)}</div>
  ${fli('2.','<b>Ketercapaian Domain</b>',1)}${fpar('Dilakukan pada awal pembelajaran dan selama proses pembelajaran untuk mengetahui perkembangan domain siswa.','margin-left:36pt;text-align:justify')}
@@ -2135,7 +2141,7 @@ function buildModulSentra(n,rowId){
  const ttpItems=DOM6.flatMap(([d])=>ttpSel(r.st,d).map(x=>fli(esc(x.c),esc(x.t.replace(/[\s.;,]+$/,''))+' ('+d+')')));
  const subLab=(t,i)=>`<p style="margin:${i?'6pt':'0'} 0 2pt"><b>${t}:</b></p>`;
  const tpObjs=isRaBP()?[]:mxTPs(r.st).filter(t=>filled(t.t));
- const tpHtml=()=>{const out=[];DOM6.forEach(([d])=>{const A=ttpSel(r.st,d).map(x=>fli(esc(x.c),esc(x.t.replace(/[\s.;,]+$/,''))));const B=tpObjs.filter(t=>mxDom(r.st,t)===d).map(t=>fli(esc(t.k)+'.',esc(t.t)));if(!A.length&&!B.length)return;out.push(`<p style="margin:${out.length?'6pt':'0'} 0 2pt"><b>${esc(d)}</b></p>${A.join('')}${A.length&&B.length?'<p style="margin:0;line-height:6pt">&nbsp;</p>':''}${B.join('')}`)});const nd=tpObjs.filter(t=>!mxDom(r.st,t)).map(t=>fli(esc(t.k)+'.',esc(t.t)));if(nd.length)out.push(`<p style="margin:${out.length?'6pt':'0'} 0 2pt"></p>${nd.join('')}`);return out.join('')||'&nbsp;'};
+ const tpHtml=()=>{const out=[];DOM6.forEach(([d])=>{const A=ttpSel(r.st,d).map(x=>fli(esc(x.c),esc(x.t.replace(/[\s.;,]+$/,''))));const B=tpObjs.filter(t=>mxDom(r.st,t)===d).map(t=>fli(esc(t.k)+'.',esc(tpMampu(t.t))));if(!A.length&&!B.length)return;out.push(`<p style="margin:${out.length?'6pt':'0'} 0 2pt"><b>${esc(d)}</b></p>${A.join('')}${A.length&&B.length?'<p style="margin:0;line-height:6pt">&nbsp;</p>':''}${B.join('')}`)});const nd=tpObjs.filter(t=>!mxDom(r.st,t)).map(t=>fli(esc(t.k)+'.',esc(tpMampu(t.t))));if(nd.length)out.push(`<p style="margin:${out.length?'6pt':'0'} 0 2pt"></p>${nd.join('')}`);return out.join('')||'&nbsp;'};
  const tsHtml=()=>{const a=fLines(F.Tujuan_Sentra);return a.length?fol(a.map(esc)):'&nbsp;'};
  const dKeys=[...dRows];if(!dKeys.includes('D:Tujuan Pembelajaran')){const i=dKeys.indexOf('D:Tujuan Sentra');dKeys.splice(i<0?0:i,0,'D:Tujuan Pembelajaran')}if(!dKeys.includes('D:Tujuan Sentra'))dKeys.splice(dKeys.indexOf('D:Tujuan Pembelajaran')+1,0,'D:Tujuan Sentra');
  const dHtml=dKeys.map(k=>{const lab=k.slice(2);if(k==='D:Tujuan Pembelajaran')return tr('Tujuan Pembelajaran',tpHtml(),'',27);if(k==='D:Tujuan Sentra')return tr('Tujuan Sentra',tsHtml(),'',27);if(lab==='Capaian Pembelajaran'&&isRaBP())return '';return tr(lab,sRender(fm[k],F),'',27)}).join('');
