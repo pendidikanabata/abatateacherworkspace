@@ -1136,7 +1136,7 @@ async function saveBlob(name,blob){
 function cpDownload(all){const ms=all?MAP():[curM()].filter(Boolean);if(!ms.length)return;const used=new Set();
  const sheets=ms.map(m=>Object.assign(cpSheet(m),{name:sheetName(m.n,used)}));
  const unitS=unitObj().n.replace('Abata Islamic School','').replace(/\s+/g,' ').trim()||unitObj().n;
- saveBlob(`Capaian Pembelajaran - ${isRA()?'RA':all?'Semua Mapel':ms[0].n} - Fase ${fase()} (${faseKsTxt()}) - ${unitS}.xlsx`.replace(/[\\/:*?"<>|]/g,'-'),xlsxBlob(sheets))}
+ saveBlob(`Capaian Pembelajaran - ${isRA()?'RA':all?'Semua Mapel':ms[0].n} - Fase ${fase()} - ${unitS}.xlsx`.replace(/[\\/:*?"<>|]/g,'-'),xlsxBlob(sheets))}
 /* baca .xlsx */
 async function unzipAll(buf){const dv=new DataView(buf);let e=buf.byteLength-22;while(e>=0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<0)throw new Error('bukan file .xlsx');
  const n=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const out={};const td=new TextDecoder();
