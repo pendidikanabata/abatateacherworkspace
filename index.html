@@ -1569,11 +1569,11 @@ const mmInfo=(kind,stId,rowId)=>{const s=stInfo(stId);if(!s)return null;const r=
  const tgl=kind==='halaqah'?pekanJumat(pr):(pr?fmtRange(pr.a,pr.b):'');
  return {s,r,tps,key,mp,kar,ment,tgl}};
 const mmTitle=(kind,stId,rowId)=>{const x=mmInfo(kind,stId,rowId);if(!x)return 'Modul Ajar';return `Modul Ajar ${kind==='halaqah'?(x.ment?'PAI-Mentoring':'PAI'):x.mp} - ${kelasName()} - Pekan ${x.r.pekan||''} - ${x.s.st}`};
-/* TP di modul dan dokumen ATP (SD, SMP, dan RA) selalu diawali "Murid mampu" (teks isian TP tidak diubah) */
-const tpMampu=t=>{let x=String(t||'').trim();if(!x)return x;
+/* TP di modul dan dokumen ATP (SD, SMP, dan RA) selalu diawali "Murid mampu" dan diakhiri titik (teks isian TP tidak diubah) */
+const tpMampu=t=>{let x=String(t||'').trim().replace(/[\s.;,:]+$/,'');if(!x)return x;
  x=x.replace(/^(anak|murid|peserta\s+didik|siswa)\s+(mampu|dapat|bisa)\s+/i,'').replace(/^(mampu|dapat|bisa)\s+/i,'');
  const w=x.split(/\s+/)[0]||'';const acr=w.length>1&&w===w.toUpperCase()&&/[A-Z]/.test(w);
- return 'Murid mampu '+(acr?x:x.charAt(0).toLowerCase()+x.slice(1))};
+ return 'Murid mampu '+(acr?x:x.charAt(0).toLowerCase()+x.slice(1))+(/[.!?]$/.test(x)?'':'.')};
 function buildModulMapel(kind,stId,rowId){
  const x=mmInfo(kind,stId,rowId);if(!x)return '';const {s,r,tps}=x;const C=MM_CFG[x.key];const I=ID();const gm=myGuru();const sem=String(s.sem||'1');
  const ms=[...new Set(tps.map(t=>t.m))];const multi=ms.length>1;
