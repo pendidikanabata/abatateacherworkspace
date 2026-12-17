@@ -36,6 +36,11 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Plus Jakarta 
 .sidefoot{margin-top:auto;font-size:12px;color:#9fd4bd;padding:12px 8px 4px;display:flex;gap:6px;align-items:center}
 .dot{width:8px;height:8px;border-radius:50%;background:#9fd4bd;flex:none}.dot.ok{background:#4ade80}.dot.busy{background:#fbbf24}.dot.err{background:#f87171}
 .main{display:flex;flex-direction:column;min-height:100vh}
+/* menu samping bisa ditutup supaya area isian selebar layar */
+.app.sidec{grid-template-columns:minmax(0,1fr)}.app.sidec .side{display:none}
+button.sidetog{flex:none;align-self:center;width:40px;height:40px;min-height:40px;padding:0;display:grid;place-items:center;color:var(--gd);border-color:var(--line)}
+button.sidetog:hover:not(:disabled){background:var(--soft);border-color:var(--g)}
+button.sidetog svg{display:block}
 .top{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end;padding:10px max(2vw,16px);background:var(--sheet);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
 .top .ttl{margin-right:auto;align-self:center}
 .top h1{font-size:19px;margin:0;letter-spacing:-.01em}.top .ttl small{display:block;color:var(--mute);font-size:12px}
@@ -178,13 +183,14 @@ td.cur{background:#f2f8f4}
 <body>
 <div id="login" class="login" hidden></div>
 <div class="app" id="app" hidden>
-  <aside class="side">
+  <aside class="side" id="sidebar">
     <div class="brand"><span class="bmark"><svg width="38" height="38" viewBox="-64 -64 128 128" aria-hidden="true"><defs><linearGradient id="grabs" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0056a3"/><stop offset="0.55" stop-color="#00799a"/><stop offset="1" stop-color="#009a46"/></linearGradient><clipPath id="clabs"><rect x="-50" y="-50" width="100" height="100" rx="10" transform="rotate(45)"/></clipPath><filter id="glabs" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="3.2"/></filter></defs><rect x="-60" y="-60" width="12" height="12" rx="3.5" fill="#74c163"/><rect x="48" y="-60" width="12" height="12" rx="3.5" fill="#f2b800"/><rect x="48" y="48" width="12" height="12" rx="3.5" fill="#ee810c"/><rect x="-60" y="48" width="12" height="12" rx="3.5" fill="#009a46"/><rect x="-50" y="-50" width="100" height="100" rx="10" transform="rotate(45)" fill="url(#grabs)"/><g transform="rotate(45) translate(-50 -50)"><polygon points="6.5,7 34.5,7 34.5,95 6.5,95 6.5,80 20,80 20,22 6.5,22" fill="#ffffff"/><polygon points="42,7 70.5,7 70.5,95 42,95 42,80 56,80 56,22 42,22" fill="#ffffff"/><polygon points="78.5,7 93,7 93,95 78.5,95" fill="#ffffff"/></g><rect x="7.5" y="10.6" width="16" height="16" fill="#ee810c" opacity="0.9" filter="url(#glabs)"/><rect x="-26.6" y="-39.9" width="10.6" height="10.6" fill="#ffffff"/><rect x="-38.7" y="-27.9" width="10.6" height="10.6" fill="#ffffff"/><rect x="9.2" y="12.3" width="12.6" height="12.6" fill="#ffffff"/><rect x="10.8" y="13.9" width="9.4" height="9.4" fill="#ee810c"/></svg></span><div><b>Abata Teacher Workspace</b><small>Abata Islamic School</small></div></div>
     <nav class="nav" id="nav" aria-label="Langkah"></nav>
     <div class="sidefoot"><span class="dot" id="dot"></span><span id="synctext">Memuat…</span></div>
   </aside>
   <div class="main">
     <header class="top">
+      <button type="button" class="sidetog" id="sidetog" data-act="sidetog" aria-controls="sidebar" aria-expanded="true" aria-label="Tutup menu samping" title="Tutup menu samping"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg></button>
       <div class="ttl"><h1 id="title">Beranda</h1><small id="ctxline"></small></div>
       <div class="row" id="topctl"></div>
     </header>
@@ -999,8 +1005,9 @@ const applyGuruImpor=()=>{if(Store.ro||(WEB&&!Store.ownerOK))return;const a=CONF
  const gk=g=>g.u+'|'+nrm(g.nama)+'|'+g.jab;const have=new Set(L.list.map(gk));const add=[];P.rows.forEach(g=>{if(!g||!filled(g.nama)||!g.u)return;const r={id:uid(),u:g.u,kl:g.kl||[],rb:g.rb||[],niy:String(g.niy||'').trim(),nama:String(g.nama).trim(),jab:g.jab||'Wali Kelas',pg:g.pg||'',em:nrmEm(g.em)};if(have.has(gk(r)))return;have.add(gk(r));add.push(r)});
  let nu=0;const A=AKUN();let akunCh=false;(P.niy||[]).forEach(x=>{const d=String(x&&x.niy||'').trim();if(!x||!d||!filled(x.nama))return;L.list.filter(g=>g.u===x.u&&nrm(g.nama)===nrm(x.nama)&&!filled(g.niy)).forEach(g=>{const old=akunKey(g);g.niy=d;const nk=akunKey(g);nu++;if(old!==nk&&A[old]&&A[old].hash&&!(A[nk]&&A[nk].hash)){A[nk]=A[old];akunCh=true}})});
  if(add.length||nu){L.list=[...L.list,...add];Store.touch(GK)}if(akunCh)Store.touch('g|akun');P.rows=[];P.niy=[];P.done=Date.now();P.added=add.length;P.niyFilled=nu;Store.touch(PK);if(add.length||nu)setTimeout(()=>toast([add.length?`${add.length} guru ditambahkan`:'',nu?`NIY ${nu} guru dilengkapi`:''].filter(Boolean).join('; ')+' dari spreadsheet'),300)};
+const applySide=()=>{const c=!!U.sidec;const a=$('app'),b=$('sidetog');if(a)a.classList.toggle('sidec',c);if(b){const l=c?'Buka menu samping':'Tutup menu samping';b.setAttribute('aria-expanded',String(!c));b.setAttribute('aria-label',l);b.title=l}};
 function render(){
- pendingRender=false;
+ pendingRender=false;applySide();
  if(WEB&&(!WEBST.user||WEBST.denied||!Store.db)){$('app').hidden=true;$('login').hidden=false;$('login').innerHTML=vGoogle();return}
  try{applyGuruImpor()}catch(e){console.error(e)}try{applyTkaCodes()}catch(e){console.error(e)}
  const aktif=CONFIG().aktif;
@@ -2981,6 +2988,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('modal').classLis
 $('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
 const ACT={
  close:()=>closeModal(),
+ sidetog:()=>{U.sidec=!U.sidec;saveU();applySide();const b=$('sidetog');if(b)b.focus()},
  setst:b=>{U.st=b.dataset.id;U.doc='';render()},setatpm:b=>{U.atpm=b.dataset.id;render()},setm:b=>{U.m=b.dataset.id;render()},setsem:b=>{U.sem=b.dataset.v;render()},setrksem:b=>{U.rksem=b.dataset.v;saveU();render()},setrkv:b=>{U.rkv=b.dataset.v;saveU();render()},setdsem:b=>{U.dsem=b.dataset.v;saveU();render()},rkst:b=>{const m=curM();if(!m)return;U.rkst=U.rkst||{};const all=rkStAll(m).map(s=>s.id);let cur=U.rkst[rkKey(m)]||all.slice();cur=b.checked?[...new Set([...cur,b.dataset.id])]:cur.filter(x=>x!==b.dataset.id);U.rkst[rkKey(m)]=all.filter(x=>cur.includes(x));saveU();render()},rkall:()=>{const m=curM();if(!m)return;U.rkst=U.rkst||{};delete U.rkst[rkKey(m)];saveU();render()},rknone:()=>{const m=curM();if(!m)return;U.rkst=U.rkst||{};U.rkst[rkKey(m)]=[];saveU();render()},setdpk:b=>{U.dpk=b.dataset.v;render()},gotorapor:b=>{U.murid=b.dataset.id;location.hash='rapordomain'},rdauto:()=>{const ms=muridList();const fs=U.dpk==='all'?FOCUS:FOCUS.filter(f=>f.d===(U.dpk||DOMN[0]));const touched=new Set();let n=0;ms.forEach(mu=>{if(!canPickRD(mu))return;const fds=fdAll(mu.rb);const obs=obsOf(mu);const sec=rapPre()+mu.rb;const R=Store.get(sec);const P=R.pick[mu.id]=R.pick[mu.id]||{};fs.forEach(f=>{if(P[f.id])return;const o=rdOpts(mu,f,fds,obs);if(o.length===1){P[f.id]=o[0].k;n++;touched.add(sec)}})});touched.forEach(sec=>Store.touch(sec));render();toast(n+' pilihan diisi otomatis')},gotoatp:b=>{U.atpg=b.dataset.v;saveU();if(location.hash==='#atp')setTimeout(render,0)},gotoajar:b=>{const v=b.dataset.v||'';if(v.startsWith('k:')){U.ajk=v.slice(2);U.mmr=''}else{U.ajk='';U.atpg=v.startsWith('g:')?v.slice(2):v;U.doc=''}saveU();if(location.hash==='#modulajar')setTimeout(render,0)},gotoproy:b=>{U.atpg=b.dataset.v;saveU();if(location.hash==='#modulproyek')setTimeout(render,0)},gotodp:b=>{U.atpg=b.dataset.v;saveU();if(location.hash==='#desainproyek')setTimeout(render,0)},setabk:b=>{U.abk=b.dataset.v==='1';render()},setdom:b=>{U.dom=b.dataset.v;render()},setidom:b=>{U.idom=b.dataset.v;saveU();render()},setdoc:b=>{U.doc=b.dataset.v;render()},unduhcadangan:b=>{if(!isAdmin())return;unduhCadangan(b)},setmmk:b=>{U.mmk=b.dataset.v;U.mmr='';render()},setmmr:b=>{U.mmr=b.dataset.v;render()},gomm:b=>{U.ajk=b.dataset.v;U.mmr='';saveU();if(location.hash==='#modulajar')render();else location.hash='modulajar'},setsentra:b=>{U.sentra=b.dataset.v;U.doc='';render()},
  toggleauto:b=>{U.showAuto=b.checked;render()},
  login:()=>doLogin(),
