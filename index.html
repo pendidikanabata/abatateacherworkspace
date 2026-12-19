@@ -326,11 +326,11 @@ const Store={mode:'local',db:null,dl:null,user:null,me:null,ownerOK:false,ro:fal
  fk(sec){const i=sec.indexOf('|');return i>0?sec.slice(0,i)+'~'+sec.slice(i+1):ctxKey()+'~'+sec},
  get(sec){const k=this.fk(sec);if(!this.data[k])this.data[k]=DEF(k.slice(k.indexOf('~')+1));return this.data[k]},
  exists(sec){const k=this.fk(sec);return !!(this.meta[k]&&this.meta[k].at)},
- touch(sec){if(this.ro)return;const k=this.fk(sec);if(WEB&&/~guru$/.test(k))scheduleAkses();this.dirty[k]=true;this.meta[k]={at:Date.now(),by:this.me||''};clearTimeout(this.timers[k]);this.timers[k]=setTimeout(()=>this.flush(k),WEB?1500:800);setSync('busy')},
+ touch(sec){if(this.ro)return;const k=this.fk(sec);if(WEB&&/~guru$/.test(k))scheduleAkses();this.dirty[k]=true;this.meta[k]={at:Date.now(),by:this.me||'',bn:sesNama()};clearTimeout(this.timers[k]);this.timers[k]=setTimeout(()=>this.flush(k),WEB?1500:800);setSync('busy')},
  async flush(k){
   if(this.writing[k]){this.timers[k]=setTimeout(()=>this.flush(k),500);return}
   if(!this.dirty[k])return;this.dirty[k]=false;
-  const i=k.indexOf('~');const body={ctx:k.slice(0,i),sec:k.slice(i+1),d:this.data[k],at:this.meta[k].at,by:this.meta[k].by||''};
+  const i=k.indexOf('~');const body={ctx:k.slice(0,i),sec:k.slice(i+1),d:this.data[k],at:this.meta[k].at,by:this.meta[k].by||'',bn:this.meta[k].bn||''};
   if(this.mode==='db'){
    this.writing[k]=true;
    try{await this.db.collection('ws').doc(k).set(body)}
@@ -350,7 +350,7 @@ const Store={mode:'local',db:null,dl:null,user:null,me:null,ownerOK:false,ro:fal
   const want=this.wanted();
   for(const c of Object.keys(this.subs))if(!want.includes(c)){try{this.subs[c]()}catch(e){}delete this.subs[c]}
   if(this.mode==='local'){
-   for(const ctx of want){for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(!key||!key.startsWith('atw2:'+ctx+'~'))continue;const k=key.slice(5);if(this.dirty[k])continue;try{const b=JSON.parse(localStorage.getItem(key));this.data[k]=b.d;this.meta[k]={at:b.at,by:b.by}}catch(e){}}this.loaded[ctx]=true}
+   for(const ctx of want){for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(!key||!key.startsWith('atw2:'+ctx+'~'))continue;const k=key.slice(5);if(this.dirty[k])continue;try{const b=JSON.parse(localStorage.getItem(key));this.data[k]=b.d;this.meta[k]={at:b.at,by:b.by,bn:b.bn||''}}catch(e){}}this.loaded[ctx]=true}
    setSync('ok');render();return;
   }
   let fresh=false;
@@ -358,7 +358,7 @@ const Store={mode:'local',db:null,dl:null,user:null,me:null,ownerOK:false,ro:fal
    if(this.subs[ctx])continue;fresh=true;this.loaded[ctx]=false;
    this.subs[ctx]=this.db.collection('ws').where('ctx','==',ctx).onSnapshot(snap=>{
     let changed=false;
-    for(const d of snap.docs){const b=d.data();if(!b)continue;const k=d.id;if(this.dirty[k]||this.writing[k])continue;if(this.meta[k]&&this.meta[k].at===b.at&&this.data[k])continue;this.data[k]=structuredClone(b.d||{});this.meta[k]={at:b.at,by:b.by||''};changed=true}
+    for(const d of snap.docs){const b=d.data();if(!b)continue;const k=d.id;if(this.dirty[k]||this.writing[k])continue;if(this.meta[k]&&this.meta[k].at===b.at&&this.data[k])continue;this.data[k]=structuredClone(b.d||{});this.meta[k]={at:b.at,by:b.by||'',bn:b.bn||''};changed=true}
     const first=!this.loaded[ctx];
     if(!snap.metadata.fromCache){this.loaded[ctx]=true;if(this.wanted().every(c=>this.loaded[c])){clearTimeout(this.loadTimer);if(this.state!=='busy')setSync('ok')}}
     if(changed||first)requestRender();
@@ -368,7 +368,10 @@ const Store={mode:'local',db:null,dl:null,user:null,me:null,ownerOK:false,ro:fal
  }};
 const setSync=s=>{Store.state=s;const dot=$('dot'),t=$('synctext');if(!dot)return;dot.className='dot '+(s==='ok'?'ok':s==='err'?'err':'busy');
  t.textContent=Store.mode==='db'?({ok:WEB?'Tersimpan di database sekolah':'Tersimpan ke data bersama',busy:'Menyimpan…',loading:'Memuat data bersama…',slow:'Data bersama belum terjangkau',err:'Data bersama tidak dapat dimuat'}[s]||''):({ok:'Tersimpan di perangkat ini',busy:'Menyimpan…'}[s]||'Mode perangkat')};
-const nameOf=id=>{if(!id)return'';if(WEB){const e=nrmEm(id);const g=GURU().find(x=>nrmEm(x.em)===e);return (g&&g.nama)||id}if(Store.names[id]!=null)return Store.names[id];if(Store.user&&!Store.asked[id]){Store.asked[id]=1;Store.user.profiles([id]).then(ps=>{Store.names[id]=(ps&&ps[id]&&ps[id].name)||'';requestRender()}).catch(()=>{})}return''};
+/* Nama pengubah: utamakan nama guru yang sedang masuk saat menyimpan (bn). Id akun claude.ai (data hasil pemulihan) tidak ditampilkan mentah di website. */
+const sesNama=()=>{try{return (SESS()||{}).nama||''}catch(e){return''}};
+const whoOf=m=>!m?'':(m.bn||nameOf(m.by));
+const nameOf=id=>{if(!id)return'';if(WEB){if(!/@/.test(id))return'';const e=nrmEm(id);const g=GURU().find(x=>nrmEm(x.em)===e);return (g&&g.nama)||id}if(Store.names[id]!=null)return Store.names[id];if(Store.user&&!Store.asked[id]){Store.asked[id]=1;Store.user.profiles([id]).then(ps=>{Store.names[id]=(ps&&ps[id]&&ps[id].name)||'';requestRender()}).catch(()=>{})}return''};
 const when=at=>{if(!at)return'';const d=new Date(at);return d.toLocaleDateString('id-ID',{day:'numeric',month:'short'})+' '+d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})};
 
 /* ================= path binding ================= */
@@ -497,13 +500,13 @@ function vGoogle(){
 const fbErr=e=>{const c=String(e&&e.code||'');const o=new Error((e&&e.message)||c);o.code=({'permission-denied':'denied','invalid-argument':'invalid_argument','resource-exhausted':'quota_exceeded'})[c]||c;o.fb=c;return o};
 function FBWS(fs){
  const enc=id=>String(id).replace(/%/g,'%25').replace(/\//g,'%2F'),dec=id=>String(id).replace(/%2F/g,'/').replace(/%25/g,'%');
- const wDoc=d=>{const x=d.data();return {id:dec(d.id),data:()=>{if(!x)return null;const o={ctx:x.ctx,sec:x.sec,at:x.at,by:x.by||''};let p;Object.defineProperty(o,'d',{enumerable:true,get(){if(p===undefined){try{p=JSON.parse(x.j||'{}')}catch(e){p={}}}return p}});return o}}};
+ const wDoc=d=>{const x=d.data();return {id:dec(d.id),data:()=>{if(!x)return null;const o={ctx:x.ctx,sec:x.sec,at:x.at,by:x.by||'',bn:x.bn||''};let p;Object.defineProperty(o,'d',{enumerable:true,get(){if(p===undefined){try{p=JSON.parse(x.j||'{}')}catch(e){p={}}}return p}});return o}}};
  const wSnap=sn=>({docs:sn.docs.map(wDoc),size:sn.size,empty:sn.empty,metadata:sn.metadata});
  const wQ=q=>({where:(a,b,c)=>wQ(q.where(a,b,c)),orderBy:(a,b)=>wQ(b?q.orderBy(a,b):q.orderBy(a)),limit:n=>wQ(q.limit(n)),
   get:async()=>{try{return wSnap(await q.get())}catch(e){throw fbErr(e)}},
   onSnapshot:(next,err)=>q.onSnapshot({includeMetadataChanges:true},sn=>next(wSnap(sn)),e=>{const x=fbErr(e);console.warn('Firestore:',x.fb,x.message);err&&err(x)})});
  const col=fs.collection('ws');
- const raw=b=>({ctx:b.ctx,sec:b.sec,at:b.at||Date.now(),by:b.by||'',j:JSON.stringify(b.d??{})});
+ const raw=b=>({ctx:b.ctx,sec:b.sec,at:b.at||Date.now(),by:b.by||'',bn:b.bn||'',j:JSON.stringify(b.d??{})});
  return {raw,enc,collection:()=>Object.assign(wQ(col),{doc:id=>({set:async b=>{try{await col.doc(enc(id)).set(raw(b))}catch(e){throw fbErr(e)}}})})};
 }
 /* daftar email yang boleh masuk (koleksi 'akses'), diturunkan dari kolom Email Google di Data Guru tahun ajaran aktif; hanya admin yang menulisnya */
@@ -703,11 +706,13 @@ async function cadanganDocs(){
    for(const d of s2.docs){const b=d.data();if(!b)continue;if(!map.has(d.id)){map.set(d.id,b);added++}const c=String(b.ctx||'');if(c>nl)nl=c}
    if(s2.size<1000)break;last=nl===last?last+'\u0000':nl;if(!added&&nl===last)break}}
  }else{for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(!key||!key.startsWith('atw2:')||!key.includes('~'))continue;try{const b=JSON.parse(localStorage.getItem(key));const id=key.slice(5);const [ctx,...rest]=id.split('~');map.set(id,Object.assign({ctx,sec:rest.join('~')},b))}catch(e){}}}
- for(const k of Object.keys(Store.data)){if(Store.dirty[k]&&Store.data[k]){const [ctx,...rest]=k.split('~');map.set(k,{ctx,sec:rest.join('~'),d:Store.data[k],at:Date.now(),by:Store.me||''})}}
+ for(const k of Object.keys(Store.data)){if(Store.dirty[k]&&Store.data[k]){const [ctx,...rest]=k.split('~');map.set(k,{ctx,sec:rest.join('~'),d:Store.data[k],at:Date.now(),by:Store.me||'',bn:sesNama()})}}
  return [...map].sort((a,b)=>a[0].localeCompare(b[0])).map(([id,b])=>Object.assign({id},b))}
 async function unduhCadangan(btn){
  if(btn){btn.disabled=true;btn.textContent='Menyiapkan cadangan…'}
- try{const docs=await cadanganDocs();const now=new Date();const s=SESS()||{};
+ try{const docs=(await cadanganDocs()).map(d=>Object.assign({},d));const now=new Date();const s=SESS()||{};
+  /* cadangan dari Claude: sertakan nama pengubah agar tetap terbaca setelah dipulihkan di website */
+  if(!WEB&&Store.user){const ids=[...new Set(docs.filter(d=>d.by&&!d.bn).map(d=>d.by))];if(ids.length){try{const ps=await Store.user.profiles(ids);docs.forEach(d=>{const nm=d.by&&!d.bn&&ps&&ps[d.by]&&ps[d.by].name;if(nm)d.bn=nm})}catch(e){}}}
   const ctxs=[...new Set(docs.map(d=>d.ctx))];
   const out={aplikasi:'Abata Teacher Workspace',jenis:'cadangan-data',versi:1,dibuat:now.toISOString(),oleh:s.nama||'',sumber:Store.mode==='db'?'database bersama':'browser ini (mode perangkat)',jumlahDokumen:docs.length,konteks:ctxs,dokumen:docs};
   const p2=n=>String(n).padStart(2,'0');const stamp=`${now.getFullYear()}-${p2(now.getMonth()+1)}-${p2(now.getDate())} ${p2(now.getHours())}.${p2(now.getMinutes())}`;
@@ -1047,7 +1052,7 @@ function vBeranda(){
  const R=Store.get('review').steps;
  const next=st.find((s,i)=>ps[i]<100);
  const secOf=k=>({identitas:'identitas',capaian:null,tp:'tp',alokasi:'alokasi',matrix:'matrix',ratp:'ratp',asesmen:'kktp',review:'review'}[k]);
- const rows=st.map((s,i)=>{const sec=secOf(s.k);const m=sec?Store.meta[Store.fk(sec)]:null;const who=m?nameOf(m.by):'';const rv=R[s.k];return `<a class="step" href="#${s.k}"${s.sub?' style="margin-left:22px"':''}><span class="n ${ps[i]>=100?'d':ps[i]>0?'w':''}">${s.sub?'↳':navNum(s)}</span><span><b style="font-size:14px">${esc(s.n)}</b>${rv&&rv.s>0?` <span class="chip ${rv.s>=4?'':'o'}">${rv.s>=4?'Terverifikasi':esc(STAT[rv.s])}</span>`:''}</span><span class="bar" title="${ps[i]}%"><i style="width:${ps[i]}%"></i></span><span class="meta">${ps[i]}%${m&&m.at?` · diubah ${esc(when(m.at))}${who?' oleh '+esc(who):''}`:''}</span></a>`}).join('');
+ const rows=st.map((s,i)=>{const sec=secOf(s.k);const m=sec?Store.meta[Store.fk(sec)]:null;const who=whoOf(m);const rv=R[s.k];return `<a class="step" href="#${s.k}"${s.sub?' style="margin-left:22px"':''}><span class="n ${ps[i]>=100?'d':ps[i]>0?'w':''}">${s.sub?'↳':navNum(s)}</span><span><b style="font-size:14px">${esc(s.n)}</b>${rv&&rv.s>0?` <span class="chip ${rv.s>=4?'':'o'}">${rv.s>=4?'Terverifikasi':esc(STAT[rv.s])}</span>`:''}</span><span class="bar" title="${ps[i]}%"><i style="width:${ps[i]}%"></i></span><span class="meta">${ps[i]}%${m&&m.at?` · diubah ${esc(when(m.at))}${who?' oleh '+esc(who):''}`:''}</span></a>`}).join('');
  const ms=muridAngkatan();
  return `<section class="sheet">${head(`${esc(kelasName())} · ${esc(unitObj().n)}`,`${esc(tahunLabel())} · Fase ${esc(fase())}. Urutan langkah: Perencanaan → Asesmen → Pembelajaran → Convert. Data setiap langkah otomatis dipakai langkah berikutnya.`,next?`<a href="#${next.k}"><button class="pri">Lanjutkan: ${esc(next.n)}</button></a>`:'')}
  <div class="kpi" style="margin:6px 0 10px"><div><b>${avg}%</b><span>kelengkapan administrasi kelas ini</span></div><div><b>${STS().length}</b><span>sub topik di Alokasi Waktu</span></div><div><b>${TPL().length}</b><span>tujuan pembelajaran</span></div><div><b>${ms.length}</b><span>murid di ${rbAngkatan().length} rombel${ms.filter(isABK).length?` (${ms.filter(isABK).length} ABK)`:''}</span></div></div>
