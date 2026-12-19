@@ -245,11 +245,11 @@ const SENTRA_EXTRA={'Peran':[['scenario','Scenario'],['peran','Peran yang dibutu
 const KHABISAH=[[/\b(ber)?untung(nya)?\b/gi,'Alhamdulillah, Allah menjaga / memudahkan'],[/\bkebetulan\b/gi,'Masya Allah, Allah mempertemukan / menakdirkan'],[/\bgood luck\b/gi,'Semoga Allah mudahkan'],[/alam (sudah |telah )?menyediakan/gi,'Allah menyediakan'],[/secara alami(ah)?/gi,'sebagaimana Allah ciptakan'],[/dengan sendirinya/gi,'atas kehendak Allah'],[/sembuh karena/gi,'Allah menyembuhkan melalui'],[/ibu pertiwi|dewi fortuna/gi,'(hindari personifikasi; kembalikan kepada Allah)']];
 const STAT=['Draf','Diperiksa Kurikulum','Menunggu Kepala Sekolah','Menunggu Direktur Pendidikan'];
 const ROLES={guru:'Guru',kur:'Kurikulum',kepsek:'Kepala Sekolah',dik:'Direktur Pendidikan'};
-const JABATAN=['Wali Kelas','Non Walas','Guru Tahsin Tahfidz','Guru Mobile','Kesiswaan','Kurikulum','Kepala Sekolah','Direktur Pendidikan'];
+const JABATAN=['Wali Kelas','Non Walas','Guru Tahsin Tahfidz','Guru Mobile','Kesiswaan','Kurikulum','Kepala Sekolah','Departemen SDM','Direktur Pendidikan'];
 const NONWALAS_JAB=['Non Walas','Guru Tahsin Tahfidz','Guru Mobile','Kesiswaan','Kurikulum'];
 const JAB_OPTS=JABATAN.map(j=>[j,j==='Wali Kelas'?'Walas · Wali Kelas':j==='Non Walas'?'Non Walas · Guru Mapel':j==='Kurikulum'?'Non Walas · Kurikulum (admin)':NONWALAS_JAB.includes(j)?'Non Walas · '+j:j+' (admin)']);
-const jabFromText=t=>{const x=String(t||'').trim().toLowerCase();return JABATAN.find(j=>j.toLowerCase()===x)||(/tahsin|tahfi|qur.?an/.test(x)?'Guru Tahsin Tahfidz':/mobile|mobil\b/.test(x)?'Guru Mobile':/kesiswaan/.test(x)?'Kesiswaan':/kurikulum/.test(x)?'Kurikulum':/kepala/.test(x)?'Kepala Sekolah':/direktur/.test(x)?'Direktur Pendidikan':/non/.test(x)?'Non Walas':'Wali Kelas')};
-const ADMIN_JAB=['Kepala Sekolah','Kurikulum','Direktur Pendidikan'];
+const jabFromText=t=>{const x=String(t||'').trim().toLowerCase();return JABATAN.find(j=>j.toLowerCase()===x)||(/tahsin|tahfi|qur.?an/.test(x)?'Guru Tahsin Tahfidz':/mobile|mobil\b/.test(x)?'Guru Mobile':/kesiswaan/.test(x)?'Kesiswaan':/kurikulum/.test(x)?'Kurikulum':/kepala/.test(x)?'Kepala Sekolah':/\bsdm\b|sumber daya/.test(x)?'Departemen SDM':/direktur/.test(x)?'Direktur Pendidikan':/non/.test(x)?'Non Walas':'Wali Kelas')};
+const ADMIN_JAB=['Kepala Sekolah','Kurikulum','Departemen SDM','Direktur Pendidikan'];
 const ABK=[['A','Netra'],['B','Rungu'],['C','Grahita ringan'],['C1','Grahita sedang'],['D','Daksa ringan'],['D1','Daksa sedang'],['E','Laras'],['F','Wicara'],['G','Tuna ganda'],['H','Hiperaktif'],['I','Cerdas Istimewa'],['J','Bakat Istimewa'],['K','Kesulitan Belajar'],['N','Narkoba'],['O','Indigo'],['P','Down Syndrome'],['Q','Autis']];
 const abkName=c=>{const x=ABK.find(a=>a[0]===c);return x?`${x[1]} (${x[0]})`:c};
 const KNAME={bs:'Baby School',pg:'Playgroup',tka:'TK A',tkb:'TK B',k1:'Kelas 1',k2:'Kelas 2',k3:'Kelas 3',k4:'Kelas 4',k5:'Kelas 5',k6:'Kelas 6',k7:'Kelas 7',k8:'Kelas 8',k9:'Kelas 9'};
@@ -443,8 +443,11 @@ const isOwnerSess=()=>!!(SESS()&&SESS().owner);
 const isAdminSess=()=>!!(SESS()&&SESS().admin);
 const ownerSessOK=()=>WEB&&isOwnerSess()&&Store.ownerOK;
 const isDirektur=()=>isAdminSess()&&(ownerSessOK()||myRows().some(g=>g.jab==='Direktur Pendidikan'));
+/* Departemen SDM: admin tingkat yayasan untuk semua satuan; pengaturan tahun ajaran tetap khusus Direktur Pendidikan */
+const isSDM=()=>isAdminSess()&&myRows().some(g=>g.jab==='Departemen SDM');
+const seeYay=()=>isDirektur()||isSDM();
 const isAdmin=()=>isAdminSess()&&(ownerSessOK()||myRows().some(g=>ADMIN_JAB.includes(g.jab)));
-const adminUnits=()=>!isAdminSess()?[]:isDirektur()?UNITS.map(u=>u.code):[...new Set(myRows().filter(g=>ADMIN_JAB.includes(g.jab)).map(g=>g.u))];
+const adminUnits=()=>!isAdminSess()?[]:seeYay()?UNITS.map(u=>u.code):[...new Set(myRows().filter(g=>ADMIN_JAB.includes(g.jab)).map(g=>g.u))];
 const scopeUnits=()=>{const a=adminUnits();const t=myRows().map(g=>g.u).filter(u=>u!=='yayasan');const s=SESS();return [...new Set([...a,...t,...(s&&s.unit?[s.unit]:[])])].filter(u=>UNITS.some(x=>x.code===u))};
 const scopeKelas=u=>{if(adminUnits().includes(u))return kelasOfUnit(u);if(myRows().some(g=>g.u===u&&nwAllKelas(g)))return kelasOfUnit(u);const ks=new Set();myRows().filter(g=>g.u===u).forEach(g=>{(g.kl||[]).forEach(k=>ks.add(k));(g.rb||[]).forEach(r=>{const x=rbOf(r);if(x)ks.add(x.k)})});const s=SESS();if(s&&s.unit===u&&s.kelas)ks.add(s.kelas);return KORDER.filter(k=>ks.has(k))};
 const peranRole=()=>{if(isDirektur())return 'dik';const r=myRows().filter(g=>g.u===U.unit);if(r.some(g=>g.jab==='Kepala Sekolah'))return 'kepsek';if(r.some(g=>g.jab==='Kurikulum'))return 'kur';return 'guru'};
@@ -646,8 +649,8 @@ function vDataGuru(){
  if(!isAdmin())return noAccess();
  if(U.tahun==='contoh')return `<section class="sheet">${head('Data Guru','')}<div class="note">Tahun ajaran Contoh memakai Data Guru tahun ajaran aktif. Pilih tahun ajaran aktif di kanan atas untuk mengubahnya.</div></section>`;
  const sec=G('guru');const units=adminUnits();if(U.gu!=='all'&&!units.includes(U.gu))U.gu='all';
- const rows=GURU().filter(g=>U.gu==='all'?(units.includes(g.u)||(isDirektur()&&g.u==='yayasan')):g.u===U.gu);const A=AKUN();
- const unitOpts=[...UNITS.filter(u=>units.includes(u.code)).map(u=>[u.code,u.n]),...(isDirektur()?[['yayasan','Yayasan (semua satuan)']]:[])];
+ const rows=GURU().filter(g=>U.gu==='all'?(units.includes(g.u)||(seeYay()&&g.u==='yayasan')):g.u===U.gu);const A=AKUN();
+ const unitOpts=[...UNITS.filter(u=>units.includes(u.code)).map(u=>[u.code,u.n]),...(seeYay()?[['yayasan','Yayasan (semua satuan)']]:[])];
  const kelasCell=g=>{const ch=[...(g.kl||[]).map(k=>`<span class="chip">${esc(KNAME[k])} · semua rombel</span>`),...(g.rb||[]).map(r=>`<span class="chip b">${esc((rbOf(r)||{}).n||r)}</span>`)];return `${ch.join(' ')||'<span class="hint">—</span>'} <button class="sm" data-act="pickkelas" data-id="${g.id}" ${Store.ro?'disabled':''}>Ubah</button>`};
  const noName=rows.filter(g=>!filled(g.nama)).length,noNiy=rows.filter(g=>filled(g.nama)&&!filled(g.niy)).length;
  const keys=[...new Set(rows.filter(g=>g.nama).map(akunKey))];const noPw=WEB?0:keys.filter(k=>!hasPw(k)).length;const noEm=rows.filter(g=>filled(g.nama)&&!emOk(g.em)).length;
@@ -867,7 +870,7 @@ FMT.math=actFmt('math');FMT.sport=actFmt('sport');FMT.halaqah=actFmt('halaqah');
 FMT.dataguru={name:'Data Guru',sheet:'Data Guru',append:true,ok:()=>isAdmin(),title:()=>`Data Guru · Tahun Ajaran ${tahunLabel()}`,file:()=>`Data Guru - ${tahunLabel()}`,
  hint:'Kelas boleh lebih dari satu (pisahkan koma): nama rombel (mis. 1 Cairo) atau "Kelas 3" untuk semua rombel. Pengampu satu per baris di dalam sel.',
  cols:()=>[{k:'u',h:'Satuan Pendidikan',w:26,req:1},{k:'kl',h:'Kelas',w:18,alt:['Kelas / Rombel','Rombel']},{k:'niy',h:'NIY',w:24},{k:'nama',h:'Nama Guru',w:32,req:1,alt:['Nama']},{k:'jab',h:'Jabatan',w:16,alt:['Peran']},{k:'pg',h:'Pengampu',w:40,alt:['Mapel','Mapel yang diampu']},{k:'em',h:'Email Google',w:32,alt:['Email','E-mail','Gmail','Akun Google']}],
- rows:()=>{const units=adminUnits();return GURU().filter(g=>units.includes(g.u)||(isDirektur()&&g.u==='yayasan')).map(g=>({u:unitName(g.u).replace('Yayasan (semua satuan)','Yayasan'),kl:[...(g.kl||[]).map(k=>KNAME[k]),...(g.rb||[]).map(rbName)].filter(Boolean).join(', '),niy:g.niy||'',nama:g.nama||'',jab:g.jab||'',pg:g.pg||'',em:g.em||''}))},
+ rows:()=>{const units=adminUnits();return GURU().filter(g=>units.includes(g.u)||(seeYay()&&g.u==='yayasan')).map(g=>({u:unitName(g.u).replace('Yayasan (semua satuan)','Yayasan'),kl:[...(g.kl||[]).map(k=>KNAME[k]),...(g.rb||[]).map(rbName)].filter(Boolean).join(', '),niy:g.niy||'',nama:g.nama||'',jab:g.jab||'',pg:g.pg||'',em:g.em||''}))},
  note:'"Tambahkan" hanya menambah guru yang belum ada (nama, satuan, dan jabatan yang sama dilewati); "Ganti data lama" mengganti seluruh data guru di satuan pendidikan yang ada di file.',
  apply:(objs,mode)=>impApply('guru',objs.map(o=>[o.u,o.kl,o.niy,o.nama,o.jab,o.pg,o.em]),mode==='rep')};
 FMT.datasiswa={name:'Data Siswa',sheet:'Data Siswa',append:true,ok:()=>isAdmin(),label:()=>unitName(U.su),title:()=>`Data Siswa · ${unitName(U.su)} · Tahun Ajaran ${tahunLabel()}`,file:()=>`Data Siswa - ${unitName(U.su)} - ${tahunLabel()}`,
@@ -3003,7 +3006,7 @@ const ACT={
  pickkelas:b=>{openModal('Kelas / Rombel',()=>kelasPicker(b.dataset.id))},
  gkl:b=>{const g=GURU().find(x=>x.id===b.dataset.id);g.kl=b.checked?[...new Set([...(g.kl||[]),b.dataset.k])]:(g.kl||[]).filter(x=>x!==b.dataset.k);Store.touch(G('guru'));refreshModal()},
  grb:b=>{const g=GURU().find(x=>x.id===b.dataset.id);g.rb=b.checked?[...new Set([...(g.rb||[]),b.dataset.r])]:(g.rb||[]).filter(x=>x!==b.dataset.r);Store.touch(G('guru'));refreshModal()},
- genpw:async()=>{if(Store.ro||!isAdmin())return;const units=adminUnits();const rows=GURU().filter(g=>filled(g.nama)&&(U.gu==='all'?(units.includes(g.u)||(isDirektur()&&g.u==='yayasan')):g.u===U.gu));const A=AKUN();const seen=new Set();pwAwal=[];
+ genpw:async()=>{if(Store.ro||!isAdmin())return;const units=adminUnits();const rows=GURU().filter(g=>filled(g.nama)&&(U.gu==='all'?(units.includes(g.u)||(seeYay()&&g.u==='yayasan')):g.u===U.gu));const A=AKUN();const seen=new Set();pwAwal=[];
   for(const g of rows){const k=akunKey(g);if(seen.has(k)||(A[k]&&A[k].hash))continue;seen.add(k);const pw=PW_AWAL;const salt=uid()+uid();A[k]={salt,hash:await hashPw(salt,pw),at:Date.now(),awal:true};pwAwal.push({nama:g.nama,u:g.u,jab:g.jab,pw})}
   if(!pwAwal.length)return toast('Semua guru sudah punya password.');Store.touch('g|akun');openModal('Password awal guru',pwAwalView);render()},
  setpw:b=>{const k=b.dataset.key,n=b.dataset.n;openModal('Password guru',()=>pwForm(k,n));setTimeout(()=>{const x=$('pw1');x&&x.focus()},0)},
