@@ -799,7 +799,9 @@ const tpKodes=ids=>{const by=new Map();ids.map(tpOf).filter(Boolean).forEach(t=>
 /* File unduhan ATP menuliskan TP lengkap ("1.1 Murid mampu … ."); saat diunggah yang dibaca hanya kodenya */
 const tpTeks=ids=>{const by=new Map();ids.map(tpOf).filter(Boolean).forEach(t=>{if(!by.has(t.m))by.set(t.m,[]);by.get(t.m).push(t)});return [...by].map(([m,ts])=>mapelN(m)+':\n'+ts.map(t=>t.k+' '+tpMampu(t.t)).join('\n')).join('\n')};
 const tpTeks1=ids=>ids.map(tpOf).filter(Boolean).map(t=>t.k+' '+tpMampu(t.t)).join('\n');
-const lineCodes=(m,txt)=>{const hits=splitList(txt,/[,;\s]+/).map(k=>tpByCode(m,k.replace(/\.$/,'')));if(hits.length&&hits.every(Boolean))return hits;const lead=[];for(const h of hits){if(!h)break;lead.push(h)}return lead};
+const lineCodes=(m,txt)=>{const hits=splitList(txt,/[,;\s]+/).map(k=>tpByCode(m,k.replace(/\.$/,'')));if(hits.length&&hits.every(Boolean))return hits;const lead=[];for(const h of hits){if(!h)break;lead.push(h)}
+ if(lead.length<=1){const rest=String(txt).replace(/^\s*[\w.]+\.?\s+/,'').trim();if(rest.length>12){const nz=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();const r=nz(rest);const t=TPL().find(t=>t.m===m&&(nz(tpMampu(t.t))===r||nz(t.t)===r));if(t)return [t]}}
+ return lead};
 const parseTpKodes=(txt,ms)=>{const out=[];let cur=ms.length===1?MAP().find(x=>x.id===ms[0])||null:null;lines(txt).forEach(l=>{if(cur){const a=lineCodes(cur.id,l);if(a.length){a.forEach(t=>out.push(t.id));return}}const i=l.indexOf(':');if(i>0){const m=mapelByName(l.slice(0,i));if(m){cur=m;lineCodes(m.id,l.slice(i+1)).forEach(t=>out.push(t.id))}}});return [...new Set(out)]};
 
 FMT.alokasi={name:'Alokasi Waktu',sheet:'Alokasi Waktu',title:()=>`Alokasi Waktu · ${kelasName()} · ${unitObj().n} · Tahun Ajaran ${tahunLabel()}`,file:()=>`Alokasi Waktu - ${kelasName()} - ${unitShort()}`,
@@ -1092,6 +1094,12 @@ const tpsMxA=(stId,m)=>{const c=(Store.get('matrix').cols[stId]||{}).tp||{};retu
 const vTabs=act=>hasABK()?`<div class="tabs" role="tablist" aria-label="Reguler atau ABK"><button role="tab" aria-selected="${cpV()==='reg'}" class="${cpV()==='reg'?'on':''}" data-act="${act}" data-v="reg">Reguler</button><button role="tab" aria-selected="${cpV()==='abk'}" class="${cpV()==='abk'?'on':''}" data-act="${act}" data-v="abk">ABK</button></div>`:'';
 const bothLoaded=()=>Store.mode==='local'||(Store.loaded[faseCtx()]&&Store.loaded[ctxKey()]);
 const cpWant=(m,v)=>{const w=[];Store.get(capSec(m,v)).rows.forEach(r=>(r.items||[]).forEach(it=>lines((it.tpo||{})[U.kelas]).forEach(t=>w.push({t:t.trim(),el:it.id}))));return w};
+/* Kode TP selalu berurutan mengikuti urutan di Capaian (TP dari Capaian dulu, lalu TP tambahan). Bagian lain (Matrix, ATP, KKTP, modul) merujuk id TP, jadi kodenya aman diurutkan ulang. */
+function tpRenum(m,v){if(Store.ro)return false;const T=Store.get(tpSecV(v));const mine=T.list.filter(t=>t.m===m);if(!mine.length)return false;
+ const ord=[...mine.filter(t=>t.el),...mine.filter(t=>!t.el)];const pre=isRA()?'':tpPrefix()+'.';let ch=false;
+ ord.forEach((t,i)=>{const k=pre+(i+1);if(String(t.k)!==k){t.k=k;ch=true}});
+ if(ch)T.list=[...T.list.filter(t=>t.m!==m),...ord];
+ if(ch||(T.next||{})[m]!==ord.length){T.next=T.next||{};T.next[m]=ord.length;Store.touch(tpSecV(v))}return ch}
 function cpSync(m,v){
  const want=cpWant(m,v);const T=Store.get(tpSecV(v));const old=T.list.filter(t=>t.m===m&&t.el);
  if(old.length===want.length&&old.every((o,i)=>o.el===want[i].el&&String(o.t).trim()===want[i].t))return false;
@@ -1109,7 +1117,7 @@ function cpMigrateFase(m){
  const tps=TPL().filter(t=>t.m===m);
  const rows=O.rows.map(r=>({id:r.id,elemen:r.elemen||'',deskripsi:r.deskripsi||'',items:cpItems(r).map(it=>{const tpo=Object.assign({},it.tpo||{});const mine=tps.filter(t=>t.el===it.id).map(t=>t.t);if(mine.length)tpo[U.kelas]=mine.join('\n');return {id:it.id,kompetensi:it.kompetensi||'',ruang:it.ruang||'',tpo}})}));
  const C=Store.get(F);C.rows=rows;C.kar=O.kar||'';C.karMapel=O.karMapel||'';Store.touch(F)}
-function cpAutoSync(){if(!SESS()||Store.ro||!U.kelas||!bothLoaded())return;{const I=ID();if(!isRA()&&(I.mapel||[]).some(m=>MAPEL_REN[m.n])){I.mapel.forEach(m=>{if(MAPEL_REN[m.n])m.n=MAPEL_REN[m.n]});Store.touch('identitas')}}for(const m of MAP()){cpMigrateFase(m.id);for(const v of ['reg','abk']){const k=capSec(m.id,v);if(!Store.exists(k))continue;const C=Store.get(k);if(!filled(C.kar)&&filled(C.karMapel)){C.kar=C.karMapel;C.karMapel='';Store.touch(k)}karSplit(k)}cpSync(m.id);if(Store.get(capSec(m.id,'abk')).rows.length||TPLV('abk').some(t=>t.m===m.id))cpSync(m.id,'abk')}}
+function cpAutoSync(){if(!SESS()||Store.ro||!U.kelas||!bothLoaded())return;{const I=ID();if(!isRA()&&(I.mapel||[]).some(m=>MAPEL_REN[m.n])){I.mapel.forEach(m=>{if(MAPEL_REN[m.n])m.n=MAPEL_REN[m.n]});Store.touch('identitas')}}for(const m of MAP()){cpMigrateFase(m.id);for(const v of ['reg','abk']){const k=capSec(m.id,v);if(!Store.exists(k))continue;const C=Store.get(k);if(!filled(C.kar)&&filled(C.karMapel)){C.kar=C.karMapel;C.karMapel='';Store.touch(k)}karSplit(k)}cpSync(m.id);tpRenum(m.id,'reg');if(Store.get(capSec(m.id,'abk')).rows.length||TPLV('abk').some(t=>t.m===m.id)){cpSync(m.id,'abk');tpRenum(m.id,'abk')}}}
 const cpWriteBack=(m,el,v)=>{if(!el)return;const sec=capSec(m,v);const C=Store.get(sec);for(const r of C.rows)for(const it of (r.items||[]))if(it.id===el){it.tpo=it.tpo||{};it.tpo[U.kelas]=TPLV(v).filter(t=>t.m===m&&t.el===el).map(t=>t.t).join('\n');Store.touch(sec);return}};
 
 /* ---------- Capaian: format file (unduh / unggah) ---------- */
