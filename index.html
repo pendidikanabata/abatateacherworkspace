@@ -2054,6 +2054,8 @@ function buildModulProyek(stId,g){
  const idRow=(l,v)=>`<tr><td style="width:36%"><b>${l}</b></td><td style="width:3%">:</td><td>${v}</td></tr>`;
  const hd=(l,t)=>fli(l,`<b>${t}</b>`);
  const cp=fCP(stId,ms,tps);
+ /* Karakteristik mata pelajaran (isian per angkatan di Capaian Pembelajaran) */
+ const krIds=ms.length?ms:(G?G.ms.map(m=>m.id):[]);const kr=krIds.map(m=>[m,karOf(Store.get(capSec(m)),U.kelas)]);
  const eqs=ms.map(m=>[m,eqOf(stId,m)]).filter(x=>filled(x[1]));
  const box=(i)=>{const [n,xs]=FMT_ALUR[i];return [`<td class="bx" style="background:${FC.oranye};text-align:center;width:42%"><b>${n}</b></td>`,`<td class="bx" style="width:42%">${fol(xs.map(esc))}</td>`]};
  const arrow=`<td style="width:16%;text-align:center;vertical-align:middle"><span style="color:#A9D18E;font-size:16pt">➜</span></td>`;
@@ -2062,21 +2064,24 @@ function buildModulProyek(stId,g){
  <p style="background:${FC.hijau};text-align:center"><b>MODUL PROYEK</b></p><p>&nbsp;</p>
  <table class="nob" style="width:100%">${idRow('Nama Satuan Pendidikan',esc(I.satuan))}${idRow('Kelas/Fase',esc(ROMAN[kelasNum()]||''))}${G&&projPerMapel()?idRow('Mata Pelajaran',esc(G.label)):''}${idRow('Tema',esc(s.tema||''))}${idRow('Sub Tema',esc(s.subtema||''))}${idRow('Topik',esc(s.topik||''))}${idRow('Sub Topik',esc(s.st||''))}${idRow('Tanggal Pelaksanaan',esc(tglTxt(s.tgl)))}${idRow('Alokasi Waktu',esc((s.p||'')+' Pekan'))}</table>
  ${hd('A.','DIMENSI PROFIL LULUSAN')}${(c.dpl||[]).length?fol((c.dpl||[]).map(esc),1):fpar('&nbsp;')}<p>&nbsp;</p>
- ${hd('B.','CAPAIAN PEMBELAJARAN')}
+ ${hd('B.','KARAKTERISTIK MATA PELAJARAN')}
+ <div style="margin-left:18pt"><table style="width:100%"><tr><td style="background:${FC.oranye};text-align:center;width:50%"><b>Mata Pelajaran</b></td><td style="background:${FC.oranye};text-align:center"><b>Karakteristik</b></td></tr>
+ ${kr.length?kr.map(([m,t])=>`<tr><td>${esc(mapelN(m))}</td><td style="text-align:justify">${filled(t)?br(t):'&nbsp;'}</td></tr>`).join(''):'<tr><td>&nbsp;</td><td>&nbsp;</td></tr>'}</table></div>
+ ${hd('C.','CAPAIAN PEMBELAJARAN')}
  <div style="margin-left:18pt"><table style="width:100%"><tr><td style="background:${FC.oranye};text-align:center;width:50%"><b>Mata Pelajaran</b></td><td style="background:${FC.oranye};text-align:center"><b>Deskripsi Capaian</b></td></tr>
  ${cp.length?cp.map(([m,rs])=>`<tr><td>${esc(mapelN(m))}</td><td>${rs.map(r=>`Elemen ${esc(r.elemen)}: ${br(r.deskripsi)}`).join('<br><br>')}</td></tr>`).join(''):'<tr><td>&nbsp;</td><td>&nbsp;</td></tr>'}</table></div>
- ${hd('C.','TUJUAN PEMBELAJARAN')}
+ ${hd('D.','TUJUAN PEMBELAJARAN')}
  <div style="margin-left:18pt"><table style="width:100%"><tr><td style="background:${FC.oranye};text-align:center;width:50%"><b>Tujuan</b></td><td style="background:${FC.oranye};text-align:center"><b>Essential Question</b></td></tr>
  <tr><td>${ms.map(m=>`<p><b>${esc(mapelN(m))}</b></p>${tps.filter(t=>t.m===m).map(t=>fli(esc(t.k),esc(tpMampu(t.t)),0,'540')).join('')}`).join('<p>&nbsp;</p>')||'&nbsp;'}</td><td>${eqs.length?fol(eqs.map(([m,q])=>`${ms.length>1?`<b>${esc(mapelN(m))}:</b> `:''}${br(q)}`)):'&nbsp;'}</td></tr></table></div>
- ${hd('D.','ASESMEN PROYEK')}${fli('1.','<b>Ketercapaian Tujuan</b>',1)}
+ ${hd('E.','ASESMEN PROYEK')}${fli('1.','<b>Ketercapaian Tujuan</b>',1)}
  <div style="margin-left:36pt">${fKKTP(tps,stId)}</div>
  ${fli('2.','<b>Ketercapaian Domain</b>',1)}${fpar('Dilakukan pada awal pembelajaran dan selama proses pembelajaran untuk mengetahui perkembangan domain siswa.','margin-left:36pt;text-align:justify')}
  ${FMT_DOM.map(([d,fs],i)=>fli(String.fromCharCode(97+i)+'.',esc(d),2)+fol(fs.map(f=>esc(f[0])),3,'-')).join('')}<p>&nbsp;</p>
- ${hd('E.','GAMBARAN PROYEK')}
+ ${hd('F.','GAMBARAN PROYEK')}
  <div style="margin-left:18pt"><table style="width:100%"><tr><td style="background:${FC.peach}"><b>Judul :</b> ${esc(c.judul||'')}</td></tr><tr><td style="background:${FC.oranye};text-align:center"><b>Deskripsi</b></td></tr><tr><td>${br(c.desk)||'&nbsp;'}</td></tr></table></div>
- ${hd('F.','ALUR AKTIVITAS')}
+ ${hd('G.','ALUR AKTIVITAS')}
  <div style="margin-left:18pt"><table class="nob" style="width:100%"><tr>${b0[0]}${arrow}${b1[0]}</tr><tr>${b0[1]}<td></td>${b1[1]}</tr><tr><td colspan="3" style="height:8pt">&nbsp;</td></tr><tr>${b2[0]}${arrow}${b3[0]}</tr><tr>${b2[1]}<td></td>${b3[1]}</tr></table></div>
- ${hd('G.','FASE PROYEK')}
+ ${hd('H.','FASE PROYEK')}
  <div style="margin-left:18pt"><table style="width:100%"><tr><td style="background:${FC.oranye};text-align:center;width:18%"><b>Fase Proyek</b></td><td style="background:${FC.oranye};text-align:center"><b>Kegiatan</b></td></tr>
  ${[1,2,3,4].map(n=>`<tr><td style="text-align:center"><b>Fase ${n}</b></td><td>${atpAlur(stId,n,g)||'&nbsp;'}</td></tr>`).join('')}</table></div>
  ${fSign('Guru Koordinator',kor.nama,kor.niy)}`);
