@@ -1104,7 +1104,9 @@ function cpSync(m,v){
  const want=cpWant(m,v);const T=Store.get(tpSecV(v));const old=T.list.filter(t=>t.m===m&&t.el);
  if(old.length===want.length&&old.every((o,i)=>o.el===want[i].el&&String(o.t).trim()===want[i].t))return false;
  const C=Store.get(capSec(m,v));const ids=new Set(C.rows.flatMap(r=>(r.items||[]).map(i=>i.id)));
- if(!want.length&&old.length&&!old.some(o=>ids.has(o.el)))return false;
+ /* Capaian masih berisi tetapi belum ada TP untuk kelas ini → TP lama dibiarkan (aman). Capaian mapel ini sudah dikosongkan seluruhnya → TP yang berasal dari Capaian ikut dihapus; TP tambahan manual tetap. */
+ const cpKosong=Store.exists(capSec(m,v))&&!C.rows.some(r=>filled(r.elemen)||filled(r.deskripsi)||cpItems(r).some(it=>filled(it.kompetensi)||filled(it.ruang)||Object.values(it.tpo||{}).some(x=>filled(x))));
+ if(!want.length&&old.length&&!old.some(o=>ids.has(o.el))&&!cpKosong)return false;
  const used=new Set();const pick=new Array(want.length);
  want.forEach((w,i)=>{const h=old.find(o=>!used.has(o.id)&&o.el===w.el&&String(o.t).trim()===w.t)||old.find(o=>!used.has(o.id)&&String(o.t).trim()===w.t);if(h){used.add(h.id);pick[i]=h}});
  const rest=old.filter(o=>!used.has(o.id));
