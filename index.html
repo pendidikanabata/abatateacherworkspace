@@ -446,9 +446,9 @@ const nwAllKelas=g=>NONWALAS_JAB.includes(g.jab)&&g.jab!=='Kurikulum'&&!(g.kl||[
 const nwLabel=j=>j==='Non Walas'?'Guru Mapel':j==='Guru Tahsin Tahfidz'?'Tahsin Tahfidz':j;
 const isOwnerSess=()=>!!(SESS()&&SESS().owner);
 const isAdminSess=()=>!!(SESS()&&SESS().admin);
-const ownerSessOK=()=>WEB&&isOwnerSess()&&Store.ownerOK;
-/* fitur khusus admin utama (cadangan): di website hanya saat masuk lewat "Masuk sebagai admin utama", bukan saat memilih akun admin lain */
-const ownerUI=()=>Store.ownerOK&&(!WEB||isOwnerSess());
+const ownerSessOK=()=>isOwnerSess()&&Store.ownerOK;
+/* fitur khusus admin utama (cadangan): hanya saat masuk lewat "Masuk sebagai admin utama", bukan saat memilih akun admin lain (website dan versi Claude) */
+const ownerUI=()=>Store.ownerOK&&isOwnerSess();
 const isDirektur=()=>isAdminSess()&&(ownerSessOK()||myRows().some(g=>g.jab==='Direktur Pendidikan'));
 /* Departemen SDM: admin tingkat yayasan untuk semua satuan; pengaturan tahun ajaran tetap khusus Direktur Pendidikan */
 const isSDM=()=>isAdminSess()&&myRows().some(g=>g.jab==='Departemen SDM');
@@ -598,7 +598,7 @@ function vLogin(){
   <div class="err" id="l-err" role="alert"></div><button class="pri" data-act="adminsetup" style="min-height:44px">Simpan password & masuk</button>`
   :!pwOn()?`<div class="err" id="l-err" role="alert"></div><button class="pri" data-act="adminlogin" style="min-height:44px" ${loading?'disabled':''}>Masuk sebagai admin</button>${WEB?'':'<p class="note" style="margin:0"><b>Mode uji: masuk tanpa password.</b></p>'}`:`<label>Password<input id="l-p" type="password" autocomplete="current-password" ${L.a?'':'disabled'}></label><div class="err" id="l-err" role="alert">${L.a&&!has&&!niy&&!loading?'Password admin ini belum diatur. Minta Direktur Pendidikan mengaturnya di Data Guru.':''}</div>
   <button class="pri" data-act="adminlogin" style="min-height:44px" ${loading?'disabled':''}>Masuk sebagai admin</button>${L.a&&has&&Store.ownerOK?`<button class="sm" data-act="adminreset">Atur ulang password (pemilik aplikasi)</button>`:''}`}
-  ${WEB&&Store.ownerOK&&!loading&&!mine.length?`<button class="sm" data-act="ownerlogin" style="min-height:40px">Masuk sebagai admin utama (mengatur Data Guru)</button><p class="hint" style="margin:0">Admin utama dipakai untuk menyiapkan Data Guru dan memulihkan cadangan. Setelah email Anda tercantum di Data Guru, masuklah lewat nama Anda sendiri.</p>`:''}
+  ${Store.ownerOK&&!loading&&(WEB||Store.mode==='db')?`<button class="sm" data-act="ownerlogin" style="min-height:40px">Masuk sebagai admin utama</button><p class="hint" style="margin:0">Khusus pemilik aplikasi: untuk Data Guru awal, daftar akses, serta unduh dan pulihkan cadangan. Untuk pekerjaan sehari-hari, masuklah lewat nama Anda sendiri.</p>`:''}
   <p class="hint" style="margin:0">Admin: Kurikulum, Kepala Sekolah, dan Direktur Pendidikan sesuai Data Guru.</p></div>`;
  }
  const fases=L.u?faseList(L.u):[];if(L.f&&!fases.includes(L.f))L.f='';if(!L.f&&fases.length===1)L.f=fases[0];
@@ -3231,7 +3231,7 @@ Object.assign(ACT,{
   WEBST.busy=false;render()},
  gout:async()=>{setSess(null);U.login={mode:'guru',u:'',f:'',k:'',g:'',a:''};if(WEBST.auth){try{await WEBST.auth.signOut()}catch(e){}}},
  gretry:()=>location.reload(),
- ownerlogin:()=>{if(!WEB||!Store.ownerOK)return;enter({key:'owner',nama:'Admin utama',owner:true,admin:true,unit:U.unit||'sd1',kelas:''})},
+ ownerlogin:()=>{if(!Store.ownerOK)return;enter({key:'owner',nama:'Admin utama',owner:true,admin:true,unit:U.unit||'sd1',kelas:''})},
  pulihcek:()=>pulihCek(),pulihgo:()=>pulihGo(),pulihbatal:()=>{PULIH=null;render()},
 });
 const confirmDel=()=>true;
