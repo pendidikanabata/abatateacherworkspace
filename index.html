@@ -2566,26 +2566,64 @@ const ttpPicker=(stId,d)=>{const c=mxCol(stId);c.ttp=c.ttp||[];const s=stInfo(st
 const TJS=()=>Store.get('g|tjsentra');
 const tjsKey=(k,n)=>((k||U.kelas)==='bs'?'pg':(k||U.kelas))+'|'+sentraId(n||curSentra());
 const tjsList=(k,n)=>((TJS().by||{})[tjsKey(k,n)]||[]).filter(filled);
+const tjsDesc=(k,n)=>String(((TJS().desc||{})[tjsKey(k,n)])||'');
 const tjsText=r=>[...(r.tj||[]),...fLines(r.tujuan||'')].filter(filled).join('\n');
 const tjsClean=t=>String(t||'').split(/\r?\n/).map(x=>x.replace(/^\s*(\d+[.)]|[-•*–])\s*/,'').replace(/\s+/g,' ').trim()).filter(Boolean);
 let tjsEd=null,tjsPick=null;
 const tjsEditView=()=>{const e=tjsEd;if(!e)return'';const others=['bs','pg','tka','tkb'].filter(k=>k!==e.k&&tjsList(k,e.n).length);
- return `<p class="sub">Sentra <b>${esc(e.n)}</b> · ${esc(KNAME[e.k]||e.k)}. Tulis satu tujuan per baris. Guru sentra memilih dari daftar ini di halaman Sentra.</p>
- <textarea id="tjsta" aria-label="Daftar Tujuan Sentra" style="min-height:260px;text-align:left" placeholder="Contoh:&#10;Anak mampu menyusun balok secara vertikal dan horizontal&#10;Anak mampu menceritakan hasil karyanya">${esc(e.txt)}</textarea>
+ return `<p class="sub">Sentra <b>${esc(e.n)}</b> · ${esc(KNAME[e.k]||e.k)}. Guru sentra memilih tujuan dari daftar ini di halaman Sentra.</p>
+ <label class="flabel" for="tjsdesc">Deskripsi Tahapan</label><textarea id="tjsdesc" style="min-height:90px">${esc(e.desc||'')}</textarea>
+ <label class="flabel" for="tjsta" style="margin-top:10px">Tujuan Sentra <span class="hint">satu tujuan per baris</span></label><textarea id="tjsta" aria-label="Daftar Tujuan Sentra" style="min-height:220px;text-align:left" placeholder="Contoh:&#10;Anak mampu menyusun balok secara vertikal dan horizontal&#10;Anak mampu menceritakan hasil karyanya">${esc(e.txt)}</textarea>
  ${others.length?`<div class="row" style="margin-top:8px"><label class="flabel" for="tjscopy" style="margin:0">Salin dari</label><select id="tjscopy"><option value="">— kelompok lain —</option>${others.map(k=>`<option value="${k}">${esc(KNAME[k])} (${tjsList(k,e.n).length} tujuan)</option>`).join('')}</select><button class="sm" data-act="tjscopy">Salin ke kotak</button></div>`:''}`};
 const tjsPickView=()=>{const p=tjsPick;if(!p)return'';const A=Store.get(p.sec);const r=A.rows.find(x=>x.id===p.id);if(!r)return'';const L=tjsList();const cur=r.tj||[];const stale=cur.filter(t=>!L.includes(t));
  const box=(t,i,kind)=>`<div class="pick"><label><input type="checkbox" data-act="tjtog" data-sec="${esc(p.sec)}" data-id="${esc(p.id)}" data-k="${kind}" data-i="${i}" ${cur.includes(t)?'checked':''} ${Store.ro?'disabled':''}><span>${esc(t)}</span></label></div>`;
- return `<p class="sub">Sentra <b>${esc(curSentra())}</b>${r.st?' · '+esc(stInfo(r.st).st):''}. Centang tujuan sentra untuk baris ini.</p>${L.map((t,i)=>box(t,i,'b')).join('')}${stale.length?`<p class="hint" style="margin-top:10px">Sudah dipilih tetapi tidak ada lagi di daftar:</p>${stale.map((t,i)=>box(t,i,'s')).join('')}`:''}`};
+ return `<p class="sub">Sentra <b>${esc(curSentra())}</b>${r.st?' · '+esc(stInfo(r.st).st):''}. Centang tujuan sentra untuk baris ini.</p>${filled(tjsDesc(U.kelas,curSentra()))?`<div class="auto" style="margin-bottom:8px"><b>Deskripsi Tahapan</b>${esc(tjsDesc(U.kelas,curSentra()))}</div>`:''}${L.map((t,i)=>box(t,i,'b')).join('')}${stale.length?`<p class="hint" style="margin-top:10px">Sudah dipilih tetapi tidak ada lagi di daftar:</p>${stale.map((t,i)=>box(t,i,'s')).join('')}`:''}`};
 const tjsCell=(sec,r)=>{const L=tjsList();if(!L.length)return `${ta(sec,'rows#'+r.id+'.tujuan',{label:'Tujuan Sentra'})}<div class="hint">Daftar Tujuan Sentra ${esc(curSentra())} belum diisi. Isi di menu <a href="#tjsentra">Tujuan Sentra</a>, atau sementara ketik di sini.</div>`;
  const cur=r.tj||[];return `${cur.length?`<ol class="tjl">${cur.map(t=>`<li>${esc(t)}</li>`).join('')}</ol>`:'<div class="hint">Belum dipilih.</div>'}<button class="sm" data-act="tjpick" data-sec="${esc(sec)}" data-id="${esc(r.id)}" ${Store.ro?'disabled':''}>Pilih tujuan (${cur.length}/${L.length})</button>${filled(r.tujuan)?`<div class="hint" style="margin-top:6px">Tujuan yang dulu diketik (ikut tercetak; kosongkan jika sudah diganti pilihan):</div>${ta(sec,'rows#'+r.id+'.tujuan',{label:'Tujuan Sentra (diketik)'})}`:''}`};
 function vTjSentra(){
  const ks=['bs','pg','tka','tkb'];const list=sentraList();
- const rows=list.map(n=>{const L=tjsList(U.kelas,n);return `<tr><td><b>${esc(n)}</b></td><td class="num">${L.length}</td><td>${L.length?`<ol class="tjl">${L.map(t=>`<li>${esc(t)}</li>`).join('')}</ol>`:'<span class="hint">Belum diisi</span>'}</td><td><button class="sm${L.length?'':' pri'}" data-act="tjsedit" data-n="${esc(n)}" ${Store.ro?'disabled':''}>${L.length?'Ubah daftar':'Isi daftar'}</button></td></tr>`}).join('');
+ const rows=list.map(n=>{const L=tjsList(U.kelas,n);const d=tjsDesc(U.kelas,n);return `<tr><td><b>${esc(n)}</b></td><td>${filled(d)?`<div style="white-space:pre-wrap;text-align:justify">${esc(d)}</div>`:'<span class="hint">Belum diisi</span>'}</td><td class="num">${L.length}</td><td>${L.length?`<ol class="tjl">${L.map(t=>`<li>${esc(t)}</li>`).join('')}</ol>`:'<span class="hint">Belum diisi</span>'}</td><td><button class="sm${L.length?'':' pri'}" data-act="tjsedit" data-n="${esc(n)}" ${Store.ro?'disabled':''}>${L.length?'Ubah daftar':'Isi daftar'}</button></td></tr>`}).join('');
  const ring=['pg','tka','tkb'].map(k=>{const n=sentraListFor(k);return `${k==='pg'?'Baby School & Playgroup':esc(KNAME[k])}: ${n.filter(x=>tjsList(k,x).length).length}/${n.length} sentra`}).join(' · ');
- return `<section class="sheet">${head('Tujuan Sentra',`Tulis tujuan untuk setiap sentra kelompok <b>${esc(kelasName())}</b>${U.kelas==='bs'||U.kelas==='pg'?' (Baby School dan Playgroup memakai daftar yang sama)':''}. Tujuan ini dipilih per sub topik di kolom <b>Tujuan Sentra</b> halaman <a href="#sentra">Sentra</a>, lalu tercetak di Modul Sentra. Berlaku untuk semua tahun ajaran.${isAdmin()?' Ganti kelompok lewat pilihan Kelompok di atas.':''}`)}
+ return `<section class="sheet">${head('Tujuan Sentra',`Tulis tujuan untuk setiap sentra kelompok <b>${esc(kelasName())}</b>${U.kelas==='bs'||U.kelas==='pg'?' (Baby School dan Playgroup memakai daftar yang sama)':''}. Tujuan ini dipilih per sub topik di kolom <b>Tujuan Sentra</b> halaman <a href="#sentra">Sentra</a>, lalu tercetak di Modul Sentra. Berlaku untuk semua tahun ajaran.${isAdmin()?' Ganti kelompok lewat pilihan Kelompok di atas.':''}<br>Bisa juga lewat <b>Unduh format</b>: satu file berisi sheet Baby School &amp; Playgroup, TK A, dan TK B dengan kolom Sentra, Deskripsi Tahapan, dan Tujuan Sentra. Setelah diisi dan diunggah, Tujuan Sentra semua kelompok RA terisi otomatis.`,`<button class="sm" data-act="tjsdl">Unduh format (semua kelompok)</button><button class="sm" data-act="tjsup" ${Store.ro?'disabled':''}>Unggah file</button>`)}
  <div class="note">Sudah terisi — ${ring}</div>
- <div class="scroll"><table id="t-tjs"><thead><tr><th class="w-m">Sentra</th><th class="w-xs">Jumlah</th><th>Tujuan Sentra</th><th class="w-s"></th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+ <div class="scroll"><table id="t-tjs"><thead><tr><th class="w-m">Sentra</th><th style="width:28%">Deskripsi Tahapan</th><th class="w-xs">Jumlah</th><th>Tujuan Sentra</th><th class="w-s"></th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
+/* Tujuan Sentra: unduh–unggah format satu unit RA (sheet per kelompok: Sentra | Deskripsi Tahapan | Tujuan Sentra) */
+const TJS_KS=[['pg','Baby School & Playgroup'],['tka','TK A'],['tkb','TK B']];
+const tjsKName=k=>(TJS_KS.find(x=>x[0]===k)||[k,KNAME[k]||k])[1];
+function tjsSheet(k,label){const H=v=>({v,s:1}),B=v=>({v,s:2});
+ const rows=[[{v:`Tujuan Sentra · ${label} · ${unitObj().n}`,s:3}],[H('Sentra'),H('Deskripsi Tahapan'),H('Tujuan Sentra')]];
+ const merges=[],heights={0:22,1:20};
+ sentraListFor(k).forEach(n=>{const L=tjsList(k,n);const d=tjsDesc(k,n);const its=L.length?L:['','',''];const start=rows.length;
+  its.forEach((t,i)=>{rows.push([B(i===0?n:''),B(i===0?d:''),B(t)]);heights[rows.length-1]=Math.min(409,15*Math.max(2,estLines(t,64))+4)});
+  if(its.length>1)merges.push(`A${start+1}:A${rows.length}`,`B${start+1}:B${rows.length}`);
+  const need=15*estLines(d,48)+6;let have=0;for(let i=start;i<rows.length;i++)have+=heights[i];
+  if(need>have){const add=(need-have)/its.length;for(let i=start;i<rows.length;i++)heights[i]=Math.min(409,heights[i]+add)}});
+ return {name:label,rows,merges,widths:[20,48,64],heights,freeze:2}}
+function tjsDownload(){const used=new Set();const sheets=TJS_KS.map(([k,l])=>Object.assign(tjsSheet(k,l),{name:sheetName(l,used)}));
+ saveBlob(`Tujuan Sentra - ${unitObj().n}.xlsx`.replace(/[\\/:*?"<>|]/g,'-'),xlsxBlob(sheets))}
+const tjsKOf=t=>{const x=' '+nrm(t).replace(/[^a-z0-9]+/g,' ')+' ';if(/ baby | playgroup | play group | pg | bs /.test(x))return 'pg';if(/ tk ?a | tka /.test(x))return 'tka';if(/ tk ?b | tkb /.test(x))return 'tkb';return ''};
+const tjsSentraOf=(k,raw)=>{const c=v=>nrm(v).replace(/^sentra\s+/,'').replace(/\s+/g,'');const x=c(raw);if(!x)return '';return sentraListFor(k).find(n=>c(n)===x||c(sentraId(n))===x)||''};
+function tjsParse(sh){const rows=(sh.rows||[]).map(r=>(r||[]).map(c=>String(c??'')));let h=-1,cS=-1,cD=-1,cT=-1;
+ for(let i=0;i<Math.min(rows.length,15);i++){const H=rows[i].map(nrm);const a=H.findIndex(x=>x==='sentra'||x==='nama sentra');const t=H.findIndex(x=>/tujuan/.test(x));if(a>=0&&t>=0){h=i;cS=a;cT=t;cD=H.findIndex(x=>/deskripsi|tahapan/.test(x));break}}
+ if(h<0)return null;
+ const title=rows.slice(0,h).map(r=>r.filter(filled).join(' ')).join(' ');
+ const by=new Map();let cur='';
+ rows.slice(h+1).forEach(r=>{const sn=String(r[cS]||'').trim();if(filled(sn))cur=sn;if(!cur)return;
+  if(!by.has(cur))by.set(cur,{raw:cur,desc:[],tj:[]});const o=by.get(cur);
+  const d=cD>=0?String(r[cD]||'').trim():'';if(filled(d)&&!o.desc.includes(d))o.desc.push(d);
+  o.tj.push(...tjsClean(r[cT]))});
+ return {name:sh.name,title,k:tjsKOf(sh.name)||tjsKOf(title),items:[...by.values()].map(o=>({raw:o.raw,desc:o.desc.join('\n'),tj:[...new Set(o.tj)]}))}}
+let tjsUp=null;
+async function tjsFile(f){try{const sheets=await readTableFile(f);const res=sheets.map(tjsParse).filter(x=>x&&x.items.length);
+ if(!res.length)return toast('Format tidak dikenali. Pastikan ada baris judul: Sentra | Deskripsi Tahapan | Tujuan Sentra.');
+ if(res.length===1&&!res[0].k)res[0].k=U.kelas==='bs'?'pg':U.kelas;
+ tjsUp={file:f.name,sheets:res};openModal('Unggah Tujuan Sentra',tjsUpView,`<button class="pri sm" data-act="tjsapply" ${Store.ro?'disabled':''}>Masukkan isi file</button>`)}
+ catch(e){console.error(e);toast('File tidak bisa dibaca: '+(e.message||e))}}
+const tjsUpView=()=>{const u=tjsUp;if(!u)return'';
+ return `<p class="sub">File <b>${esc(u.file)}</b>. Pilih kelompok untuk setiap sheet. Untuk setiap sentra yang terisi di file, Deskripsi Tahapan dan daftar Tujuan Sentra <b>diganti</b> dengan isi file. Sentra yang kosong di file tidak mengubah isian yang sudah ada.</p>
+ <div class="scroll"><table><thead><tr><th class="w-m">Sheet</th><th class="w-l">Isi file</th><th class="w-m">Kelompok</th></tr></thead><tbody>${u.sheets.map((x,i)=>{const k=x.k;const isi=x.items.filter(o=>o.tj.length||filled(o.desc));const bad=k?isi.filter(o=>!tjsSentraOf(k,o.raw)).map(o=>o.raw):[];
+  return `<tr><td>${esc(x.name)}</td><td>${isi.length} sentra terisi · ${isi.reduce((a,o)=>a+o.tj.length,0)} tujuan${bad.length?`<br><span class="flag">Nama sentra tidak dikenali untuk kelompok ini (dilewati): ${esc(bad.join(', '))}</span>`:''}</td><td><select id="tjsmap-${i}" aria-label="Kelompok untuk sheet ${esc(x.name)}"><option value="">— lewati —</option>${TJS_KS.map(([v,l])=>`<option value="${v}" ${k===v?'selected':''}>${esc(l)}</option>`).join('')}</select></td></tr>`}).join('')}</tbody></table></div>`};
 /* ---------- RA: Sentra ---------- */
 const curSentra=()=>{const l=sentraList();if(!l.includes(U.sentra))U.sentra=l[0];return U.sentra};
 function vSentra(){
@@ -3155,9 +3193,15 @@ const ACT={
  pickttp:b=>{const st=b.dataset.st,d=b.dataset.d;MXSAME=false;openModal('Pilih Tujuan Tahap Perkembangan · '+d,()=>ttpPicker(st,d))},
  ttpuse:b=>{const c=mxCol(b.dataset.st);c.ttp=c.ttp||[];const v=b.dataset.c;c.ttp=b.checked?[...new Set([...c.ttp,v])]:c.ttp.filter(x=>x!==v);Store.touch('matrix');refreshModal()},
  mxsame:()=>{MXSAME=!MXSAME;refreshModal()},
- tjsedit:b=>{const n=(b&&b.dataset&&b.dataset.n)||curSentra();tjsEd={k:U.kelas,n,txt:tjsList(U.kelas,n).join('\n')};openModal('Daftar Tujuan Sentra',tjsEditView,`<button class="pri sm" data-act="tjssave">Simpan daftar</button>`)},
+ tjsedit:b=>{const n=(b&&b.dataset&&b.dataset.n)||curSentra();tjsEd={k:U.kelas,n,txt:tjsList(U.kelas,n).join('\n'),desc:tjsDesc(U.kelas,n)};openModal('Daftar Tujuan Sentra',tjsEditView,`<button class="pri sm" data-act="tjssave">Simpan daftar</button>`)},
+ tjsdl:()=>tjsDownload(),
+ tjsup:()=>{const i=document.createElement('input');i.type='file';i.accept='.xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';i.style.display='none';document.body.appendChild(i);i.addEventListener('change',()=>{const f=i.files&&i.files[0];i.remove();if(f)tjsFile(f)});i.click()},
+ tjsapply:()=>{if(!tjsUp||Store.ro)return;const T=TJS();T.by=T.by||{};T.desc=T.desc||{};let ns=0,nt=0;const ks=new Set();
+  tjsUp.sheets.forEach((x,i)=>{const sel=$('tjsmap-'+i);const k=sel?sel.value:x.k;if(!k)return;
+   x.items.forEach(o=>{const n=tjsSentraOf(k,o.raw);if(!n||(!o.tj.length&&!filled(o.desc)))return;const key=tjsKey(k,n);if(o.tj.length)T.by[key]=o.tj;if(filled(o.desc))T.desc[key]=o.desc;ns++;nt+=o.tj.length;ks.add(k)})});
+  if(ns)Store.touch('g|tjsentra');tjsUp=null;closeModal();render();toast(ns?`${nt} tujuan untuk ${ns} sentra tersimpan (${[...ks].map(tjsKName).join(', ')})`:'Tidak ada sentra yang diisi dari file')},
  tjscopy:()=>{const k=($('tjscopy')||{}).value;if(!k||!tjsEd)return;const ta=$('tjsta');const add=tjsList(k,tjsEd.n);const cur=tjsClean(ta.value);ta.value=[...cur,...add.filter(t=>!cur.includes(t))].join('\n')},
- tjssave:()=>{if(!tjsEd||Store.ro)return;const L=tjsClean(($('tjsta')||{}).value);const T=TJS();T.by=T.by||{};T.by[tjsKey(tjsEd.k,tjsEd.n)]=[...new Set(L)];Store.touch('g|tjsentra');toast(`${L.length} tujuan tersimpan untuk Sentra ${tjsEd.n} · ${KNAME[tjsEd.k]||tjsEd.k}.`);tjsEd=null;closeModal()},
+ tjssave:()=>{if(!tjsEd||Store.ro)return;const L=tjsClean(($('tjsta')||{}).value);const T=TJS();T.by=T.by||{};T.by[tjsKey(tjsEd.k,tjsEd.n)]=[...new Set(L)];T.desc=T.desc||{};T.desc[tjsKey(tjsEd.k,tjsEd.n)]=String(($('tjsdesc')||{}).value||'').trim();Store.touch('g|tjsentra');toast(`${L.length} tujuan tersimpan untuk Sentra ${tjsEd.n} · ${KNAME[tjsEd.k]||tjsEd.k}.`);tjsEd=null;closeModal()},
  tjpick:b=>{tjsPick={sec:b.dataset.sec,id:b.dataset.id};openModal('Pilih Tujuan Sentra',tjsPickView)},
  tjtog:b=>{const A=Store.get(b.dataset.sec);const r=A.rows.find(x=>x.id===b.dataset.id);if(!r)return;const L=tjsList();const cur=r.tj||[];const stale=cur.filter(t=>!L.includes(t));const t=b.dataset.k==='s'?stale[+b.dataset.i]:L[+b.dataset.i];if(!t)return;
   const set=new Set(cur);if(b.checked)set.add(t);else set.delete(t);r.tj=[...L.filter(x=>set.has(x)),...[...set].filter(x=>!L.includes(x))];Store.touch(b.dataset.sec);refreshModal();render()},
