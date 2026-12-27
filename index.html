@@ -421,7 +421,7 @@ const stInfo=id=>{const acc={};for(const r of Store.get('alokasi').rows){const s
 const curST=()=>{const s=STS();if(!s.length)return null;if(!s.some(x=>x.id===U.st))U.st=s[0].id;return stInfo(U.st)};
 const curM=()=>{const m=MAP();if(!m.length)return null;if(!m.some(x=>x.id===U.m))U.m=m[0].id;return m.find(x=>x.id===U.m)};
 const mxCol=id=>{const M=Store.get('matrix');return M.cols[id]||(M.cols[id]={tp:{},asAwal:'',asForm:'',asSum:'',eq:'',dq:'',judul:'',desk:'',dpl:[],asmaul:'',sdg:'',f1:'',f2:'',f3:'',f4:''})};
-const mxTPs=(stId,m)=>{const c=(Store.get('matrix').cols[stId]||{}).tp||{};return TPL().filter(t=>c[t.id]&&c[t.id].length&&(!m||t.m===m))};
+const mxTPs=(stId,m)=>{const c=(Store.get('matrix').cols[stId]||{}).tp||{};return TPL().filter(t=>c[t.id]&&c[t.id].length&&(!m||t.m===m)&&!isNabpTP(t))};
 const groupOf=m=>{const mm=MAP().find(x=>x.id===m);const o=mm?effOrg(mm):'Mata pelajaran';return /^mata pelajaran/i.test(o)?'mp:'+m:o};
 const groupLabel=(g,ms)=>g.startsWith('mp:')?mapelN(g.slice(3)):(/tematik/i.test(g)?'Tematik':g);
 /* ---------- login, guru, rombel, siswa ---------- */
@@ -1103,7 +1103,7 @@ const bothLoaded=()=>Store.mode==='local'||(Store.loaded[faseCtx()]&&Store.loade
 const cpWant=(m,v)=>{const w=[];Store.get(capSec(m,v)).rows.forEach(r=>(r.items||[]).forEach(it=>lines((it.tpo||{})[U.kelas]).forEach(t=>w.push({t:t.trim(),el:it.id}))));return w};
 /* Kode TP selalu berurutan mengikuti urutan di Capaian (TP dari Capaian dulu, lalu TP tambahan). Bagian lain (Matrix, ATP, KKTP, modul) merujuk id TP, jadi kodenya aman diurutkan ulang. */
 function tpRenum(m,v){if(Store.ro)return false;const T=Store.get(tpSecV(v));const mine=T.list.filter(t=>t.m===m);if(!mine.length)return false;
- const ord=[...mine.filter(t=>t.el),...mine.filter(t=>!t.el)];const pre=isRA()?'':tpPrefix()+'.';let ch=false;
+ const ord=[...mine.filter(t=>t.el&&!isNabpTP(t)),...mine.filter(t=>!t.el),...mine.filter(t=>t.el&&isNabpTP(t))];const pre=isRA()?'':tpPrefix()+'.';let ch=false;
  ord.forEach((t,i)=>{const k=pre+(i+1);if(String(t.k)!==k){t.k=k;ch=true}});
  if(ch)T.list=[...T.list.filter(t=>t.m!==m),...ord];
  if(ch||(T.next||{})[m]!==ord.length){T.next=T.next||{};T.next[m]=ord.length;Store.touch(tpSecV(v))}return ch}
@@ -1134,6 +1134,13 @@ const faseKs=()=>{const all=isRA()?['bs','pg','tka','tkb']:U.unit==='smp'?['k7',
 const cpItems=r=>r.items||[{id:r.id,kompetensi:r.kompetensi||'',ruang:r.konten||'',tpo:{}}];
 const cpMigrate=sec=>{const C=Store.get(sec);let mig=false;C.rows.forEach(r=>{if(!r.items){r.items=cpItems(r);mig=true}});if(mig&&!Store.ro)Store.touch(sec);return C};
 const cpRowOf=(m,el,v)=>{if(!el)return null;return Store.get(capSec(m,v)).rows.find(r=>r.id===el||(r.items||[]).some(i=>i.id===el))||null};
+/* RA: elemen Nilai Agama dan Budi Pekerti menjadi Tujuan Sentra Imtaq (TK A–B), tidak tampil di Tujuan Pembelajaran (Kemenag); datanya tetap di Capaian */
+const NABP_RE=/nilai\s+agama/i;
+const isNabpRow=r=>NABP_RE.test(String((r&&r.elemen)||''));
+const isNabpTP=t=>isRA()&&!!t&&!!t.el&&isNabpRow(cpRowOf(t.m,t.el));
+const raCpM=()=>{if(!isRA())return '';const ms=MAP();const f=ms.find(m=>(Store.get(capSec(m.id)).rows||[]).some(isNabpRow));return (f||ms[0]||{}).id||''};
+const nabpRows=()=>{const m=raCpM();return m?(Store.get(capSec(m)).rows||[]).filter(isNabpRow):[]};
+const nabpTpFor=k=>[...new Set(nabpRows().flatMap(r=>cpItems(r).flatMap(it=>tjsClean(((it.tpo||{})[k])||''))))];
 let cpUp=null;
 const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
 const crc32=u=>{let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRC_T[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0};
@@ -1162,15 +1169,15 @@ function xlsxBlob(sheets){
   ...sheets.map((s,i)=>({name:`xl/worksheets/sheet${i+1}.xml`,data:sx(s)}))];
  return zipStore(files,'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}
 const estLines=(s,w)=>String(s||'').split('\n').reduce((a,l)=>a+Math.max(1,Math.ceil(l.length/(w*1.15))),0);
-function cpSheet(m){
- const C=Store.get(capSec(m.id,cpV()));const ks=faseKs();const W=[28,36,22,22,...ks.map(()=>36)];
+function cpSheet(m,o){
+ o=o||{};const C=Store.get(capSec(m.id,cpV()));const ks=o.ks||faseKs();const W=[28,36,22,22,...ks.map(()=>36)];const crow=(C.rows||[]).filter(o.filt||(()=>true));
  const H=v=>({v,s:1}),B=v=>({v,s:2});
- const rows=[[{v:`Capaian Pembelajaran · ${m.n} · Fase ${fase()} · ${unitObj().n}`,s:3}],
+ const rows=[[{v:o.title||`Capaian Pembelajaran · ${m.n} · Fase ${fase()} · ${unitObj().n}`,s:3}],
   [H('Elemen'),H('Capaian'),H('Kompetensi'),H('Ruang Lingkup'),H('Tujuan Pembelajaran'),...ks.slice(1).map(()=>H(''))],
   [H(''),H(''),H(''),H(''),...ks.map(k=>H(KNAME[k]))]];
  const merges=['A2:A3','B2:B3','C2:C3','D2:D3'];if(ks.length>1)merges.push(`E2:${colL(3+ks.length)}2`);
  const heights={0:22,1:20,2:20};
- const data=C.rows.length?C.rows.map(r=>({elemen:r.elemen,deskripsi:r.deskripsi,items:cpItems(r)})):[0,1,2].map(()=>({elemen:'',deskripsi:'',items:[0,1,2,3,4].map(()=>({}))}));
+ const data=crow.length?crow.map(r=>({elemen:r.elemen,deskripsi:r.deskripsi,items:cpItems(r)})):(o.blank||[0,1,2].map(()=>({elemen:'',deskripsi:'',items:[0,1,2,3,4].map(()=>({}))})));
  data.forEach(r=>{const its=r.items.length?r.items:[{}];const start=rows.length;
   its.forEach((it,ii)=>{const tpT=k=>(it.tpo||{})[k]||'';
    rows.push([B(ii===0?r.elemen:''),B(ii===0?r.deskripsi:''),B(it.kompetensi||''),B(it.ruang||''),...ks.map(k=>B(tpT(k)))]);
@@ -1183,8 +1190,8 @@ const sheetName=(s,used)=>{let n=String(s).replace(/[\[\]:*?\/\\]/g,' ').slice(0
 async function saveBlob(name,blob){
  if(Store.dl){try{await Store.dl.save({filename:name,data:blob});return}catch(e){if(e&&/cancel|declin|abort/i.test(String(e.code||e.message)))return}}
  try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}catch(e){toast('Unduhan tidak diizinkan di bingkai ini')}}
-function cpDownload(all){const ms=all?MAP():[curM()].filter(Boolean);if(!ms.length)return;const used=new Set();
- const sheets=ms.map(m=>Object.assign(cpSheet(m),{name:sheetName(m.n,used)}));
+function cpDownload(all,mode){const ms=all?MAP():[curM()].filter(Boolean);if(!ms.length)return;const used=new Set();const tpk=mode==='tpk'&&isRA();
+ const sheets=ms.map(m=>Object.assign(cpSheet(m,tpk?{filt:r=>!isNabpRow(r)}:{}),{name:sheetName(m.n,used)}));
  const unitS=unitObj().n.replace('Abata Islamic School','').replace(/\s+/g,' ').trim()||unitObj().n;
  saveBlob(`Capaian Pembelajaran - ${isRA()?'RA':all?'Semua Mapel':ms[0].n} - Fase ${fase()} - ${unitS}.xlsx`.replace(/[\\/:*?"<>|]/g,'-'),xlsxBlob(sheets))}
 /* baca .xlsx */
@@ -1247,7 +1254,8 @@ function applyCP(mid,rows){
  const key=(e,it)=>nrm(e||'')+'|'+nrm(it.kompetensi||'')+'|'+nrm(it.ruang||'');const oldTpo={};C.rows.forEach(r=>cpItems(r).forEach(it=>{oldTpo[key(r.elemen,it)]=it.tpo||{}}));
  const keepK=faseKs().filter(k=>!rows.some(r=>r.items.some(it=>filled((it.tp||{})[k]))));
  const nr=rows.map(r=>({id:uid(),elemen:r.elemen,deskripsi:r.deskripsi,items:r.items.map(it=>{const tpo=Object.assign({},it.tp);const o=oldTpo[key(r.elemen,it)];if(o)keepK.forEach(k=>{if(filled(o[k]))tpo[k]=o[k]});return {id:uid(),kompetensi:it.kompetensi,ruang:it.ruang,tpo}})}));
- C.rows=nr;Store.touch(sec);cpSync(mid,v);return;
+ if(isRA()){const fN=rows.some(r=>NABP_RE.test(r.elemen||'')),fO=rows.some(r=>!NABP_RE.test(r.elemen||''));const kept=C.rows.filter(r=>isNabpRow(r)?!fN:!fO);const all=[...nr,...kept];C.rows=[...all.filter(isNabpRow),...all.filter(r=>!isNabpRow(r))]}else C.rows=nr;
+ Store.touch(sec);cpSync(mid,v);return;
  const want=[];nr.forEach((r,ri)=>r.items.forEach((it,ii)=>lines(rows[ri].items[ii].tp[U.kelas]).forEach(t=>want.push({t,el:it.id}))));
  const T=Store.get('tp');const old=T.list.filter(t=>t.m===mid);const used=new Set();const pick=new Array(want.length);
  want.forEach((w,i)=>{const h=old.find(o=>!used.has(o.id)&&String(o.t).trim()===w.t);if(h){used.add(h.id);pick[i]=h}});
@@ -1264,7 +1272,7 @@ const karOf=(C,k)=>C&&C.karK?(C.karK[k]||''):((C&&C.kar)||'');
 const karSplit=sec=>{if(Store.ro||!Store.exists(sec))return;const C=Store.get(sec);if(C.karK||!filled(C.kar))return;C.karK={};faseKs().forEach(k=>C.karK[k]=C.kar);Store.touch(sec)};
 const karField=(sec,m,lab)=>{karSplit(sec);return ta(sec,'karK.'+U.kelas,{ph:`Karakteristik materi ${m?m.n+' ':''}untuk ${KNAME[U.kelas]||'angkatan ini'} (tiap angkatan mengisi sendiri; tampil di dokumen Capaian Pembelajaran)`,label:lab})};
 const cpFileBar=onTP=>{const m=curM();const dis=Store.ro?'disabled':'';return `<div class="filebar"><div><b>Isi lewat file · Fase ${esc(fase())}</b><span class="hint">Satu file untuk semua ${isRA()?'kelompok':'angkatan'} di Fase ${esc(fase())} (${esc(faseKsTxt())}), dengan kolom Tujuan Pembelajaran per ${isRA()?'kelompok':'kelas'}. TP yang diunggah langsung terbaca di setiap ${isRA()?'kelompok':'kelas'} itu.${onTP?' Formatnya sama dengan format Capaian Pembelajaran.':''} 1. Unduh format → 2. Isi di Excel atau Google Sheets → 3. Unggah (.xlsx atau .csv).</span></div>
- <div class="row">${isRA()||!m?`<button class="sm" data-act="cpdl" data-all="${isRA()?'0':'1'}">Unduh format</button>`:`${onTP?'':`<button class="sm" data-act="cpdl" data-all="0">Unduh format · ${esc(m.n)}</button>`}<button class="sm" data-act="cpdl" data-all="1" title="Satu file berisi semua mapel, satu sheet per mapel">Unduh format semua mapel</button>`}<button class="sm pri" data-act="cpup" ${dis}>Unggah file</button></div></div>`};
+ <div class="row">${isRA()||!m?`<button class="sm" data-act="cpdl" data-all="${isRA()?'0':'1'}"${isRA()&&onTP?' data-mode="tpk"':''}>Unduh format</button>`:`${onTP?'':`<button class="sm" data-act="cpdl" data-all="0">Unduh format · ${esc(m.n)}</button>`}<button class="sm" data-act="cpdl" data-all="1" title="Satu file berisi semua mapel, satu sheet per mapel">Unduh format semua mapel</button>`}<button class="sm pri" data-act="cpup" ${dis}>Unggah file</button></div></div>`};
 function vCapaian(){
  const m=curM();if(!m)return `<section class="sheet"><div class="note">Tambahkan mata pelajaran di <a href="#identitas">Identitas</a>.</div></section>`;
  const cv=cpV();const sec=capSec(m.id,cv);const C=cpMigrate(sec);const tps=TPLV(cv).filter(t=>t.m===m.id);const ks=faseKs();const dis=Store.ro?'disabled':'';
@@ -1360,11 +1368,11 @@ const newTP=(m,t,el,v,d)=>{const T=Store.get(tpSecV(v));const n=(T.next[m]||T.li
 /* ---------- 3 TP ---------- */
 function vTP(){
  const v=cpV();const ab=v==='abk';const tsec=tpSecV(v);
- const body=MAP().map(m=>{const tps=TPLV(v).filter(t=>t.m===m.id);
+ const body=MAP().map(m=>{const tps=TPLV(v).filter(t=>t.m===m.id&&!isNabpTP(t));
   return `<tr><td rowspan="${Math.max(tps.length,1)+1}" class="stick"><b>${esc(m.n)}</b></td><td colspan="3">${karField(capSec(m.id,v),m,'Karakteristik Materi '+m.n+' '+(KNAME[U.kelas]||''))}<span class="hint">Sama dengan isian di Capaian Pembelajaran untuk ${esc(KNAME[U.kelas]||'angkatan ini')}.</span></td></tr>`+
   (tps.length?tps.map(t=>{const el=cpRowOf(m.id,t.el,v);return `<tr><td class="num"><span class="chip${ab?' y':''}">${esc(t.k)}</span></td><td>${ta(tsec,'list#'+t.id+'.t',{label:'TP '+(ab?'ABK ':'')+t.k,rr:false})}${el?`<span class="hint">Elemen: ${esc(el.elemen)}</span>`:''}</td><td><button class="x" data-act="deltp" data-v="${v}" data-id="${t.id}" aria-label="Hapus TP">×</button></td></tr>`}).join(''):`<tr><td colspan="3" class="muted">Belum ada TP${ab?' ABK':''}. Tulis di kolom TP pada <a href="#capaian">Capaian${ab?' ABK':''}</a> atau tambah langsung.</td></tr>`)
   +`<tr><td></td><td colspan="3"><button class="sm" data-act="addtp" data-v="${v}" data-m="${m.id}" ${Store.ro?'disabled':''}>+ TP ${ab?'ABK ':''}${esc(m.n)}</button></td></tr>`}).join('');
- return `<section class="sheet">${head('Tujuan Pembelajaran'+(isRA()?' (Kemenag)':'')+(ab?' · ABK':hasABK()?' · Reguler':''),`${ab?'<b>TP khusus murid ABK.</b> Di Matrix, setiap mapel menampilkan TP Reguler dan TP ABK. ':''}Sama dengan sheet TP. ${isRA()?`TP RA disusun gabungan (tidak per mapel). Kode berupa nomor urut (1, 2, 3, …). Domain TP dipilih di <a href="#matrix">Matrix</a> pada baris domain.`:`Kode otomatis per mapel: <b>kelas.urutan</b> (${kelasNum()}.1, ${kelasNum()}.2, …).`} Nomor yang dihapus tidak dipakai ulang.`,`${isRA()?docActions('cp|all|'+v):''}${copyBtn('t-tp')}`)}
+ return `<section class="sheet">${head('Tujuan Pembelajaran'+(isRA()?' (Kemenag)':'')+(ab?' · ABK':hasABK()?' · Reguler':''),`${ab?'<b>TP khusus murid ABK.</b> Di Matrix, setiap mapel menampilkan TP Reguler dan TP ABK. ':''}Sama dengan sheet TP. ${isRA()?`TP RA disusun gabungan (tidak per mapel). Kode berupa nomor urut (1, 2, 3, …). Domain TP dipilih di <a href="#matrix">Matrix</a> pada baris domain. Elemen Nilai Agama dan Budi Pekerti menjadi Tujuan Sentra Imtaq.`:`Kode otomatis per mapel: <b>kelas.urutan</b> (${kelasNum()}.1, ${kelasNum()}.2, …).`} Nomor yang dihapus tidak dipakai ulang.`,`${isRA()?docActions('cpk|all|'+v):''}${copyBtn('t-tp')}`)}
  ${cpFileBar(true)}
  ${vTabs('setcpv')}
  <div class="scroll"><table id="t-tp"><thead><tr><th class="w-m stick">Mata Pelajaran</th><th class="w-xs">Kode</th><th class="w-xl">Tujuan Pembelajaran</th><th class="w-xs"></th></tr></thead><tbody>${body}</tbody></table></div></section>`;
@@ -1808,10 +1816,10 @@ function buildKKTPDoc(stId,abk,blank){
 }
 
 /* ---------- Dokumen Capaian Pembelajaran (isian yang sudah ada, per fase) ---------- */
-function buildCPDoc(mid,v){
- v=v==='abk'?'abk':'reg';const ks=isRA()?faseKs().filter(k=>!raBP(k)):faseKs();const ms=mid==='all'?MAP():MAP().filter(m=>m.id===mid);
+function buildCPDoc(mid,v,o){
+ o=o||{};v=v==='abk'?'abk':'reg';const ks=isRA()?faseKs().filter(k=>!raBP(k)):faseKs();const ms=mid==='all'?MAP():MAP().filter(m=>m.id===mid);
  const one=m=>{const C=Store.get(capSec(m.id,v));
-  const rows=(C.rows||[]).filter(r=>filled(r.elemen)||filled(r.deskripsi)||cpItems(r).some(it=>filled(it.kompetensi)||filled(it.ruang)||ks.some(k=>filled((it.tpo||{})[k]))));
+  const rows=(C.rows||[]).filter(r=>!(o.noNabp&&isRA()&&isNabpRow(r))).filter(r=>filled(r.elemen)||filled(r.deskripsi)||cpItems(r).some(it=>filled(it.kompetensi)||filled(it.ruang)||ks.some(k=>filled((it.tpo||{})[k]))));
   const J='text-align:justify;vertical-align:top';const body=rows.map(r=>{const its=cpItems(r).length?cpItems(r):[{}];const n=its.length;return its.map((it,i)=>`<tr>${i===0?`<td rowspan="${n}" style="vertical-align:top;text-align:left"><b>${esc(r.elemen||'')}</b></td><td rowspan="${n}" style="${J}">${br(r.deskripsi||'')}</td>`:''}<td style="${J}">${br(it.kompetensi||'')}</td><td style="${J}">${br(it.ruang||'')}</td>${ks.map(k=>`<td style="${J}">${br(tpLinesMampu((it.tpo||{})[k]||''))}</td>`).join('')}</tr>`).join('')}).join('');
   return `${ms.length>1?`<p style="font-weight:bold;font-size:12pt;margin:12pt 0 4pt">${esc(m.n)}</p>`:''}${(()=>{const kk=ks.filter(k=>filled(karOf(C,k)));if(!kk.length)return '';const same=kk.length===ks.length&&kk.every(k=>karOf(C,k)===karOf(C,kk[0]));return same||ks.length===1?`<p style="margin:0 0 6pt;text-align:justify"><b>Karakteristik Materi:</b> ${br(karOf(C,kk[0]))}</p>`:kk.map(k=>`<p style="margin:0 0 6pt;text-align:justify"><b>Karakteristik Materi ${esc(KNAME[k])}:</b> ${br(karOf(C,k))}</p>`).join('')})()}
   <table class="small" style="width:100%;table-layout:fixed"><tr>${[['Elemen',11],['Capaian Pembelajaran',25],['Kompetensi',10],['Ruang Lingkup',14]].map(([h,w])=>`<th style="width:${w}%;text-align:center;vertical-align:middle">${h}</th>`).join('')}${ks.map(k=>`<th style="width:${Math.floor(40/Math.max(ks.length,1))}%;text-align:center;vertical-align:middle">Tujuan Pembelajaran ${esc(KNAME[k])}</th>`).join('')}</tr>
@@ -2535,7 +2543,7 @@ function buildSportRA(){
  ${t&&sprDone()?t:'<p>Belum ada kegiatan.</p>'}</div>`;
 }
 function vTujuanRA(){
- const subs=STEPS().filter(x=>x.sub==='tujuan');const info={ttp:()=>`${DOM6.reduce((t,[d])=>t+ttpList(d).length,0)} tujuan · 6 domain · kode E.1, A.1, K.1, B.1, S.1, F.1`,tp:()=>`${TPL().length} TP · turunan Capaian Pembelajaran · dikelompokkan per domain · kode 1, 2, 3, …`,tjsentra:()=>{const L=tjsBaseList(U.kelas);return `${L.reduce((t,n)=>t+tjsList(U.kelas,n).length,0)} tujuan · ${L.filter(n=>tjsList(U.kelas,n).length).length}/${L.length} sentra terisi · dipilih di menu Sentra`}};
+ const subs=STEPS().filter(x=>x.sub==='tujuan');const info={ttp:()=>`${DOM6.reduce((t,[d])=>t+ttpList(d).length,0)} tujuan · 6 domain · kode E.1, A.1, K.1, B.1, S.1, F.1`,tp:()=>`${TPL().filter(t=>!isNabpTP(t)).length} TP · turunan Capaian Pembelajaran · dikelompokkan per domain · kode 1, 2, 3, …`,tjsentra:()=>{const L=tjsBaseList(U.kelas);return `${L.reduce((t,n)=>t+tjsList(U.kelas,n).length,0)} tujuan · ${L.filter(n=>tjsList(U.kelas,n).length).length}/${L.length} sentra terisi · dipilih di menu Sentra`}};
  return `<section class="sheet">${head('Tujuan · '+kelasName(),`${isRaBP()?'Tujuan Tahap Perkembangan':'Tujuan Tahap Perkembangan dan Tujuan Pembelajaran (Kemenag)'} dipilih per sub topik di <a href="#matrix">Matrix</a>, lalu tercetak di baris Tujuan Pembelajaran Modul Sentra. Tujuan Sentra disusun per sentra di sini, lalu dipilih di menu <a href="#sentra">Sentra</a> dan tercetak di baris Tujuan Sentra Modul Sentra.`)}
  <div class="grid3">${subs.map(x=>{let pr=0;try{pr=x.p()}catch(e){}return `<a href="#${x.k}" class="card" style="display:block;text-decoration:none;color:inherit;border:1px solid var(--line);border-radius:12px;padding:14px"><b style="font-size:16px">${esc(x.n)}</b>${doneAny(x.k)?' <span class="chip">✓ sudah diinput</span>':''}<div class="hint" style="margin:4px 0 8px">${esc((info[x.k]||(()=>''))())}</div><div class="kpi"><div><b>${pr}%</b><span>terisi</span></div></div></a>`}).join('')}</div></section>`;
 }
@@ -2550,7 +2558,7 @@ const ttpEditView=()=>{const e=ttpEd;if(!e)return'';const L=ttpLetter(e.d);retur
 const sameBlock=(n,html,lab)=>n?(MXSAME?`<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px"><div class="row between" style="margin-bottom:4px"><b style="font-size:13px">${lab} yang sudah dipakai di sub topik lain</b><button class="sm" data-act="mxsame">Sembunyikan</button></div>${html}</div>`:`<button class="sm" data-act="mxsame" style="margin-top:10px">Input ${lab} yang sama <span class="hint">(${n} sudah dipakai di sub topik lain)</span></button>`):'';
 const ttpUsedEl=(stId,code)=>STS_YEAR().filter(o=>o.id!==stId&&(((Store.get('matrix').cols[o.id]||{}).ttp)||[]).includes(code));
 const domPicker=(stId,d)=>{const c=mxCol(stId);c.ttp=c.ttp||[];const s=stInfo(stId);
- const T=ttpList(d).map(t=>({c:ttpCode(t),t:ttpBody(t)}));const on=t=>(c.tp[t.id]||[]).length>0;const P=isRaBP()?[]:TPL().filter(t=>!on(t)||mxDom(stId,t)===d);
+ const T=ttpList(d).map(t=>({c:ttpCode(t),t:ttpBody(t)}));const on=t=>(c.tp[t.id]||[]).length>0;const P=isRaBP()?[]:TPL().filter(t=>!isNabpTP(t)&&(!on(t)||mxDom(stId,t)===d));
  const hT=x=>c.ttp.includes(x.c),hP=t=>on(t)&&mxDom(stId,t)===d;
  const rT=x=>{const el=hT(x)?[]:ttpUsedEl(stId,x.c);return `<div class="pick"><label><input type="checkbox" data-act="ttpuse" data-st="${stId}" data-c="${esc(x.c)}" ${hT(x)?'checked':''} ${Store.ro?'disabled':''}><span><b>${esc(x.c)}</b> ${esc(x.t)}${el.length?` <span class="hint">· sudah di ${esc(el.map(o=>o.st||'sub topik lain').join(', '))}</span>`:''}</span></label></div>`};
  const rP=t=>{const el=hP(t)?[]:mxUsedElsewhere(stId,t.id);return `<div class="pick"><label><input type="checkbox" data-act="mxuse" data-st="${stId}" data-tp="${t.id}" data-d="${esc(d)}" ${hP(t)?'checked':''} ${Store.ro?'disabled':''}><span><b>${esc(t.k)}.</b> ${esc(t.t)}${el.length?` <span class="hint">· sudah di ${esc(el.map(o=>o.st||'sub topik lain').join(', '))}</span>`:''}</span></label></div>`};
@@ -2575,7 +2583,8 @@ const tjsMembers=(b,k)=>sentraListFor(k||U.kelas).filter(n=>tjsBase(n)===b);
 const tjsBaseList=k=>TJS_BASE.filter(b=>sentraListFor(k).some(n=>tjsBase(n)===b));
 const tjsKOnly=k=>((k||U.kelas)==='bs'?'pg':(k||U.kelas));
 const tjsKey=(k,n)=>tjsKOnly(k)+'|'+tjsBase(n||curSentra());
-const tjsList=(k,n)=>{const by=TJS().by||{};const key=tjsKey(k,n);if(Array.isArray(by[key]))return by[key].filter(filled);
+const tjsIsImtaq=n=>isRA()&&tjsBase(n||curSentra())==='Imtaq';
+const tjsList=(k,n)=>{if(tjsIsImtaq(n))return nabpTpFor(tjsKOnly(k));const by=TJS().by||{};const key=tjsKey(k,n);if(Array.isArray(by[key]))return by[key].filter(filled);
  const b=tjsBase(n||curSentra());const kk=tjsKOnly(k);return [...new Set(tjsVariants(b).flatMap(v=>by[kk+'|'+v]||[]))].filter(filled)};
 const tjsRows=n=>{const sen=TJS().sen||{};const b=tjsBase(n);const S=sen[b]||tjsVariants(b).map(v=>sen[v]).find(x=>x&&x.rows&&x.rows.length);return (S&&S.rows)||[]};
 const tjsTahap=n=>tjsRows(n).filter(r=>filled(r.nm)||filled(r.d));
@@ -2594,11 +2603,11 @@ const tjsEditView=()=>{const e=tjsEd;if(!e)return'';const others=['bs','pg','tka
 const tjsPickView=()=>{const p=tjsPick;if(!p)return'';const A=Store.get(p.sec);const r=A.rows.find(x=>x.id===p.id);if(!r)return'';const L=tjsList();const cur=r.tj||[];const stale=cur.filter(t=>!L.includes(t));
  const box=(t,i,kind)=>`<div class="pick"><label><input type="checkbox" data-act="tjtog" data-sec="${esc(p.sec)}" data-id="${esc(p.id)}" data-k="${kind}" data-i="${i}" ${cur.includes(t)?'checked':''} ${Store.ro?'disabled':''}><span>${esc(t)}</span></label></div>`;
  return `<p class="sub">Sentra <b>${esc(curSentra())}</b>${r.st?' · '+esc(stInfo(r.st).st):''}. Centang tujuan sentra untuk baris ini.</p>${L.map((t,i)=>box(t,i,'b')).join('')}${stale.length?`<p class="hint" style="margin-top:10px">Sudah dipilih tetapi tidak ada lagi di daftar:</p>${stale.map((t,i)=>box(t,i,'s')).join('')}`:''}`};
-const tjsCell=(sec,r)=>{const L=tjsList();if(!L.length)return `${ta(sec,'rows#'+r.id+'.tujuan',{label:'Tujuan Sentra'})}<div class="hint">Daftar Tujuan Sentra ${esc(tjsBase(curSentra()))} belum diisi. Isi di menu <a href="#tjsentra">Tujuan Sentra</a>, atau sementara ketik di sini.</div>`;
+const tjsCell=(sec,r)=>{const L=tjsList();if(!L.length)return `${ta(sec,'rows#'+r.id+'.tujuan',{label:'Tujuan Sentra'})}<div class="hint">${tjsIsImtaq()?'Belum ada TP elemen Nilai Agama dan Budi Pekerti. Isi di <a href="#capaian">Capaian Pembelajaran</a>, atau sementara ketik di sini.':`Daftar Tujuan Sentra ${esc(tjsBase(curSentra()))} belum diisi. Isi di menu <a href="#tjsentra">Tujuan Sentra</a>, atau sementara ketik di sini.`}</div>`;
  const cur=r.tj||[];return `${cur.length?`<ol class="tjl">${cur.map(t=>`<li>${esc(t)}</li>`).join('')}</ol>`:'<div class="hint">Belum dipilih.</div>'}<button class="sm" data-act="tjpick" data-sec="${esc(sec)}" data-id="${esc(r.id)}" ${Store.ro?'disabled':''}>Pilih tujuan (${cur.length}/${L.length})</button><div style="margin-top:8px"><span class="flabel">Tujuan sentra lainnya</span>${ta(sec,'rows#'+r.id+'.tujuan',{label:'Tujuan sentra lainnya',ph:'Tujuan dari rancangan guru, satu per baris'})}</div>`};
 function vTjSentra(){
  const ks=['bs','pg','tka','tkb'];const list=tjsBaseList(U.kelas);
- const rows=list.map(n=>{const L=tjsList(U.kelas,n);const d=tjsTahapHTML(U.kelas,n);const mem=tjsMembers(n);return `<tr><td><b>${esc(n)}</b>${mem.length>1?`<div class="hint">untuk ${esc(mem.join(' dan '))}</div>`:''}</td><td>${d||'<span class="hint">Belum diisi</span>'}</td><td class="num">${L.length}</td><td>${L.length?`<ol class="tjl">${L.map(t=>`<li>${esc(t)}</li>`).join('')}</ol>`:'<span class="hint">Belum diisi</span>'}</td><td><button class="sm${L.length?'':' pri'}" data-act="tjsedit" data-n="${esc(n)}" ${Store.ro?'disabled':''}>${L.length?'Ubah daftar':'Isi daftar'}</button> <button class="sm" data-act="tjsdl" data-id="${esc(n)}" style="margin-top:4px">Unduh format</button></td></tr>`}).join('');
+ const rows=list.map(n=>{const L=tjsList(U.kelas,n);const im=tjsIsImtaq(n);const d=im?nabpRows().map(r=>`<div style="margin-bottom:6px;text-align:justify"><b>${esc(r.elemen)}</b>${filled(r.deskripsi)?'<br><span style="white-space:pre-wrap">'+esc(r.deskripsi)+'</span>':''}</div>`).join(''):tjsTahapHTML(U.kelas,n);const mem=tjsMembers(n);return `<tr><td><b>${esc(n)}</b>${mem.length>1?`<div class="hint">untuk ${esc(mem.join(' dan '))}</div>`:''}</td><td>${d||'<span class="hint">Belum diisi</span>'}</td><td class="num">${L.length}</td><td>${L.length?`<ol class="tjl">${L.map(t=>`<li>${esc(t)}</li>`).join('')}</ol>`:'<span class="hint">Belum diisi</span>'}${im?'<div class="hint">Dari Tujuan Pembelajaran (Kemenag) elemen Nilai Agama dan Budi Pekerti.</div>':''}</td><td>${im?`<button class="sm" data-act="tjsgocap">Ubah di Capaian</button>`:`<button class="sm${L.length?'':' pri'}" data-act="tjsedit" data-n="${esc(n)}" ${Store.ro?'disabled':''}>${L.length?'Ubah daftar':'Isi daftar'}</button>`} <button class="sm" data-act="tjsdl" data-id="${esc(n)}" style="margin-top:4px">Unduh format</button></td></tr>`}).join('');
  const ring=['pg','tka','tkb'].map(k=>{const n=tjsBaseList(k);return `${k==='pg'?'Baby School & Playgroup':esc(KNAME[k])}: ${n.filter(x=>tjsList(k,x).length).length}/${n.length} sentra`}).join(' · ');
  return `<section class="sheet">${head('Tujuan Sentra',`Tujuan per sentra untuk <b>${esc(kelompokPlan())}</b>, dipilih guru di halaman <a href="#sentra">Sentra</a>. Isi langsung, atau lewat <b>Unduh format</b> lalu <b>Unggah file</b> untuk semua kelompok sekaligus.`,`<button class="sm" data-act="tjsdl">Unduh format semua sentra</button><button class="sm" data-act="tjsup" ${Store.ro?'disabled':''}>Unggah file</button>`)}
  <div class="note">Sudah terisi — ${ring}</div>
@@ -2625,7 +2634,8 @@ function tjsSheet(id){const ks=tjsKsFor(id);const H=v=>({v,s:1}),B=v=>({v,s:2});
   const need=15*Math.max(estLines(r.d,44),estLines(r.nm||'',20))+6;let have=0;for(let i=start;i<rows.length;i++)have+=heights[i];
   if(need>have){const add=(need-have)/n;for(let i=start;i<rows.length;i++)heights[i]=Math.min(409,heights[i]+add)}});
  return {name:id,rows,merges,widths:[22,44,...ks.map(()=>40)],heights,freeze:3}}
-function tjsDownload(id){const ids=id?[id]:TJS_ALL();const used=new Set();const sheets=ids.map(x=>Object.assign(tjsSheet(x),{name:sheetName(x,used)}));
+const tjsImtaqSheet=()=>{const m=MAP().find(x=>x.id===raCpM())||MAP()[0];if(!m)return null;return cpSheet(m,{filt:isNabpRow,ks:['tka','tkb'],title:`Tujuan Sentra · Imtaq · Tujuan Pembelajaran (Kemenag) elemen Nilai Agama dan Budi Pekerti · Fase Fondasi · ${unitObj().n}`,blank:[{elemen:'Nilai Agama dan Budi Pekerti',deskripsi:'',items:[0,1,2,3,4].map(()=>({}))}]})};
+function tjsDownload(id){const ids=id?[id]:TJS_ALL();const used=new Set();const sheets=ids.map(x=>{const sh=x==='Imtaq'&&isRA()?tjsImtaqSheet():null;return Object.assign(sh||tjsSheet(x),{name:sheetName(x,used)})});
  saveBlob(`Tujuan Sentra - ${id||'Semua Sentra'} - Fase Fondasi - ${unitObj().n}.xlsx`.replace(/[\\/:*?"<>|]/g,'-'),xlsxBlob(sheets))}
 const tjsKOf=t=>{const x=' '+nrm(t).replace(/[^a-z0-9]+/g,' ')+' ';if(/ baby | playgroup | play group | pg | bs /.test(x))return 'pg';if(/ tk ?a | tka /.test(x))return 'tka';if(/ tk ?b | tkb /.test(x))return 'tkb';return ''};
 const tjsSentraAny=raw=>{const c=v=>nrm(v).replace(/^sentra\s+/,'').replace(/\s+/g,'');for(const sg of [raw,...String(raw||'').split(/[·|]/)]){const x=c(String(sg).replace(/\(.*?\)/g,''));if(!x)continue;const id=TJS_ALL().find(i=>c(i)===x);if(id)return id;const v=[...SENTRA_BESAR,...SENTRA_BP,'Peran','Imtaq Main','Imtaq Ibadah'].find(n=>c(n)===x);if(v)return tjsBase(v)}return ''};
@@ -2644,14 +2654,15 @@ function tjsParse(sh){const rows=(sh.rows||[]).map(r=>(r||[]).map(c=>String(c??'
   kc.forEach(([i,k])=>{const L=tjsClean(r[i]);if(!L.length)return;if(!cur){cur={nm:'',d:'',tj:{}};R.push(cur)}(cur.tj[k]=cur.tj[k]||[]).push(...L)})});
  return {name:sh.name,title,id,ks:[...new Set(kc.map(x=>x[1]))],rows:R}}
 let tjsUp=null;
-async function tjsFile(f){try{const sheets=await readTableFile(f);const res=sheets.map(tjsParse).filter(x=>x&&x.rows.length);
+const tjsCpSheet=sh=>{if(!isRA())return null;const P=parseCP(sh.rows||[]);if(!P.ok)return null;const rows=(P.rows||[]).filter(r=>NABP_RE.test(r.elemen||''));return {cp:true,name:sh.name,id:'Imtaq',rows,other:(P.rows||[]).length-rows.length}};
+async function tjsFile(f){try{const sheets=await readTableFile(f);const res=sheets.map(sh=>tjsParse(sh)||tjsCpSheet(sh)).filter(x=>x&&(x.rows.length||x.cp));
  if(!res.length)return toast('Format tidak dikenali. Pastikan ada baris judul: Nama Tahapan | Deskripsi Tahapan | Tujuan Sentra, dan isinya tidak kosong.');
 
  tjsUp={file:f.name,sheets:res};openModal('Unggah Tujuan Sentra',tjsUpView,`<button class="pri sm" data-act="tjsapply" ${Store.ro?'disabled':''}>Masukkan isi file</button>`)}
  catch(e){console.error(e);toast('File tidak bisa dibaca: '+(e.message||e))}}
 const tjsUpView=()=>{const u=tjsUp;if(!u)return'';
  return `<p class="sub">File <b>${esc(u.file)}</b>. Pilih sentra untuk setiap sheet. Untuk sentra terpilih, Nama dan Deskripsi Tahapan <b>diganti</b> dengan isi file, dan Tujuan Sentra setiap kelompok yang kolomnya terisi juga <b>diganti</b>. Kolom kelompok yang kosong tidak mengubah tujuan yang sudah ada.</p>
- <div class="scroll"><table><thead><tr><th class="w-m">Sheet</th><th class="w-l">Isi file</th><th class="w-m">Sentra</th></tr></thead><tbody>${u.sheets.map((x,i)=>{const cnt=k=>x.rows.reduce((a,r)=>a+((r.tj[k]||[]).length),0);const bad=x.id?x.ks.filter(k=>!tjsKsFor(x.id).includes(k)):[];
+ <div class="scroll"><table><thead><tr><th class="w-m">Sheet</th><th class="w-l">Isi file</th><th class="w-m">Sentra</th></tr></thead><tbody>${u.sheets.map((x,i)=>{if(x.cp){const n=k=>x.rows.reduce((a,r)=>a+r.items.reduce((b,it)=>b+tjsClean((it.tp||{})[k]).length,0),0);return `<tr><td>${esc(x.name)}</td><td>${x.rows.length?`${x.rows.length} elemen Nilai Agama dan Budi Pekerti · ${n('tka')} tujuan TK A · ${n('tkb')} tujuan TK B`:'<span class="flag">Tidak ada elemen Nilai Agama dan Budi Pekerti</span>'}${x.other?`<br><span class="hint">${x.other} elemen lain di sheet ini dilewati.</span>`:''}</td><td><select id="tjsmap-${i}" aria-label="Sentra untuk sheet ${esc(x.name)}"><option value="">— lewati —</option>${x.rows.length?'<option value="Imtaq" selected>Imtaq</option>':''}</select></td></tr>`}const cnt=k=>x.rows.reduce((a,r)=>a+((r.tj[k]||[]).length),0);const bad=x.id?x.ks.filter(k=>!tjsKsFor(x.id).includes(k)):[];
   return `<tr><td>${esc(x.name)}</td><td>${x.rows.filter(r=>filled(r.d)||filled(r.nm)).length} tahapan${x.ks.map(k=>` · ${cnt(k)} tujuan ${esc(tjsKName(k))}`).join('')}${bad.length?`<br><span class="flag">Kolom ${esc(bad.map(tjsKName).join(', '))} tidak dipakai untuk sentra ini (dilewati)</span>`:''}</td><td><select id="tjsmap-${i}" aria-label="Sentra untuk sheet ${esc(x.name)}"><option value="">— lewati —</option>${TJS_ALL().map(v=>`<option value="${esc(v)}" ${x.id===v?'selected':''}>${esc(v)}</option>`).join('')}</select></td></tr>`}).join('')}</tbody></table></div>`};
 /* ---------- RA: Sentra ---------- */
 const curSentra=()=>{const l=sentraList();if(!l.includes(U.sentra))U.sentra=l[0];return U.sentra};
@@ -2659,7 +2670,7 @@ function vSentra(){
  const n=curSentra();const sec=sentraSec(n);const A=Store.get(sec);const ex=SENTRA_EXTRA[n]||[];const R=Store.get('ratp').st;
  const opts=STS().map(s=>[s.id,s.st]);
  const rows=A.rows.map(r=>{const s=r.st?stInfo(r.st):null;const pks=s?Array.from({length:Math.max(s.p,1)},(_,i)=>s.start+i):[];const pOpts=pks.map(k=>{const x=pekanRange(s,k);return [String(k),'Pekan '+k+(x?' · '+fmtRange(x.a,x.b):'')]});return `<tr><td class="autoc num">${esc(s?s.sem:'')}</td><td>${sl(sec,'rows#'+r.id+'.st',opts,{blank:'— pilih —',label:'Sub Topik',rr:true})}</td><td>${s?sl(sec,'rows#'+r.id+'.pekan',pOpts,{blank:`Semua pekan (${s.p} pekan)`,label:'Pekan',rr:true}):'<span class="hint">pilih sub topik</span>'}</td><td class="autoc">${esc(sentraTgl(r))}</td><td>${tjsCell(sec,r)}</td><td>${ta(sec,'rows#'+r.id+'.kosakata',{label:'Kosa Kata'})}</td><td>${ta(sec,'rows#'+r.id+'.setting',{label:'Setting Lingkungan'})}</td><td>${ta(sec,'rows#'+r.id+'.alat',{label:'Alat dan Bahan'})}</td>${ex.map(([k,l])=>`<td>${ta(sec,'rows#'+r.id+'.'+k,{label:l})}</td>`).join('')}<td><button class="sm" data-act="prevsentra" data-id="${r.id}" ${r.st?'':'disabled'}>Modul</button> <button class="x" data-act="delrow" data-sec="${sec}" data-arr="rows" data-id="${r.id}" aria-label="Hapus">×</button></td></tr>`}).join('');
- return `<section class="sheet">${head('Sentra',`Sama dengan sheet sentra di workbook TK A. Satu baris = satu sub topik (2 pekan); setiap kelompok merasakan semua sentranya dalam 2 pekan. Pilih sub topik lalu pekannya: tanggal terisi otomatis dari Alokasi Waktu. Guru sentra: <b>${esc(sentraGuru(n)||'belum ada di Data Guru')}</b>. Tujuan Sentra dipilih dari daftar di menu <a href="#tjsentra">Tujuan Sentra</a> (${tjsList().length} tujuan untuk Sentra ${esc(tjsBase(n))}${tjsBase(n)!==n?` (dipakai bersama ${esc(tjsMembers(tjsBase(n)).join(' dan '))})`:''} · ${esc(kelasName())}).`,(!Store.ro?`<button class="sm" data-act="tjsedit">Ubah daftar Tujuan Sentra</button> `:'')+copyBtn('t-sen'))}
+ return `<section class="sheet">${head('Sentra',`Sama dengan sheet sentra di workbook TK A. Satu baris = satu sub topik (2 pekan); setiap kelompok merasakan semua sentranya dalam 2 pekan. Pilih sub topik lalu pekannya: tanggal terisi otomatis dari Alokasi Waktu. Guru sentra: <b>${esc(sentraGuru(n)||'belum ada di Data Guru')}</b>. Tujuan Sentra dipilih dari daftar di menu <a href="#tjsentra">Tujuan Sentra</a> (${tjsList().length} tujuan untuk Sentra ${esc(tjsBase(n))}${tjsBase(n)!==n?` (dipakai bersama ${esc(tjsMembers(tjsBase(n)).join(' dan '))})`:''} · ${esc(kelasName())}).`,(!Store.ro&&!tjsIsImtaq(n)?`<button class="sm" data-act="tjsedit">Ubah daftar Tujuan Sentra</button> `:'')+copyBtn('t-sen'))}
  <div class="tabs">${sentraList().map(x=>`<button class="${x===n?'on':''}" data-act="setsentra" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>
  <div class="scroll"><table id="t-sen"><thead><tr><th class="w-xs auto-h">Semester</th><th class="w-m">Sub Topik</th><th class="w-m">Pekan</th><th class="w-m auto-h">Tanggal (otomatis)</th><th class="w-l">Tujuan Sentra <a href="#tjsentra" style="font-weight:400">(daftar)</a></th><th class="w-m">Kosa Kata</th><th class="w-l">Setting Lingkungan</th><th class="w-l">Alat dan Bahan</th>${ex.map(([k,l])=>`<th class="w-l">${esc(l)}</th>`).join('')}<th class="w-s"></th></tr></thead><tbody>${rows||`<tr><td colspan="${9+ex.length}"><div class="empty">Belum ada baris untuk Sentra ${esc(n)}.</div></td></tr>`}</tbody></table></div>
  <div class="row" style="margin-top:8px"><button class="sm gr" data-act="addsentra" ${Store.ro?'disabled':''}>+ Tambah baris</button></div></section>`;
@@ -3082,6 +3093,7 @@ function vPeriksa(){
 function docByKey(k){const p=k.split('|');
  if(p[0]==='proyek'){const g=p.slice(2).join('|');return [`Modul Proyek - ${stInfo(p[1]).st}${g&&projPerMapel()?' - '+atpGLabel(g):''}`,buildModulProyek(p[1],g)]}
  if(p[0]==='cpgov'){const M=CPGOV.mapel.find(x=>x.id===p[1])||{n:p[1]};return [`Capaian Pembelajaran Pemerintah - ${M.n} - ${sbFaseLabel(p[2])}`,buildCPGovDoc(p[1],p[2])]}
+ if(p[0]==='cpk')return [`Tujuan Pembelajaran (Kemenag) - RA - Fase ${fase()}`,buildCPDoc(p[1],p[2],{noNabp:true})];
  if(p[0]==='cp')return [`Capaian Pembelajaran - ${p[1]==='all'?(isRA()?'RA':'Semua Mapel'):mapelN(p[1])} - Fase ${fase()}${p[2]==='abk'?' - ABK':''}`,buildCPDoc(p[1],p[2])];
  if(p[0]==='leger')return [`Leger Nilai - ${kelasName()} - Semester ${ROMS[p[1]]||p[1]}`,buildLegerDoc(p[1],p[2]||'all')];
  if(p[0]==='rekap')return [`Daftar Nilai Asesmen${p[5]==='abk'?' ABK':''} - ${mapelN(p[1])} - ${kelasName()} - Semester ${p[3]}`,buildRekapDoc(p[1],p[2],p[3],p[4]||'',p[5]==='abk'?'abk':'reg')];
@@ -3206,7 +3218,7 @@ const ACT={
  additem:b=>{const m=curM();const sec=capSec(m.id,cpV());const C=Store.get(sec);const r=C.rows.find(x=>x.id===b.dataset.id);if(!r)return;r.items=cpItems(r);r.items.push({id:uid(),kompetensi:'',ruang:'',tpo:{}});Store.touch(sec);render()},
  delitem:b=>{const m=curM();const v=cpV();const sec=capSec(m.id,v);const C=Store.get(sec);const r=C.rows.find(x=>x.id===b.dataset.r);if(!r)return;r.items=cpItems(r).filter(i=>i.id!==b.dataset.id);Store.touch(sec);cpSync(m.id,v);render()},
  delcap:b=>{const m=curM();const v=cpV();const sec=capSec(m.id,v);const C=Store.get(sec);const r=C.rows.find(x=>x.id===b.dataset.id);if(!r)return;if(!confirmDel('elemen ini beserta barisnya'))return;C.rows=C.rows.filter(x=>x.id!==r.id);Store.touch(sec);cpSync(m.id,v);render()},
- cpdl:b=>cpDownload(b.dataset.all==='1'),
+ cpdl:b=>cpDownload(b.dataset.all==='1',b.dataset.mode||''),
  cpup:()=>{const i=document.createElement('input');i.type='file';i.accept='.xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';i.style.display='none';document.body.appendChild(i);i.addEventListener('change',()=>{const f=i.files&&i.files[0];i.remove();if(f)cpFile(f)});i.click()},
  tkaedit:b=>{const k=(b&&b.dataset&&b.dataset.k)||U.kelas;const sm=(b&&b.dataset&&b.dataset.sem)||'1';tkaEd={k,sem:sm,txt:tkaList(k,sm).join('\n')};openModal('Daftar TP TKA Matematika',tkaEditView,`<button class="pri sm" data-act="tkasave">Simpan daftar</button>`)},
  tkafile:()=>{const ta=$('tkata');if(ta&&tkaEd)tkaEd.txt=ta.value;const i=document.createElement('input');i.type='file';i.accept='.xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';i.style.display='none';document.body.appendChild(i);i.addEventListener('change',()=>{const f=i.files&&i.files[0];i.remove();if(f)tkaFile(f)});i.click()},
@@ -3222,11 +3234,12 @@ const ACT={
  pickttp:b=>{const st=b.dataset.st,d=b.dataset.d;MXSAME=false;openModal('Pilih Tujuan Tahap Perkembangan · '+d,()=>ttpPicker(st,d))},
  ttpuse:b=>{const c=mxCol(b.dataset.st);c.ttp=c.ttp||[];const v=b.dataset.c;c.ttp=b.checked?[...new Set([...c.ttp,v])]:c.ttp.filter(x=>x!==v);Store.touch('matrix');refreshModal()},
  mxsame:()=>{MXSAME=!MXSAME;refreshModal()},
- tjsedit:b=>{const n=tjsBase((b&&b.dataset&&b.dataset.n)||curSentra());tjsEd={k:U.kelas,n,txt:tjsList(U.kelas,n).join('\n'),desc:(tjsTahap(n)[0]||{}).d||(tjsTahap(n).length?'':tjsDesc(U.kelas,n)),nm:(tjsTahap(n)[0]||{}).nm||''};openModal('Daftar Tujuan Sentra',tjsEditView,`<button class="pri sm" data-act="tjssave">Simpan daftar</button>`)},
+ tjsedit:b=>{const n=tjsBase((b&&b.dataset&&b.dataset.n)||curSentra());if(tjsIsImtaq(n)){location.hash='capaian';return}tjsEd={k:U.kelas,n,txt:tjsList(U.kelas,n).join('\n'),desc:(tjsTahap(n)[0]||{}).d||(tjsTahap(n).length?'':tjsDesc(U.kelas,n)),nm:(tjsTahap(n)[0]||{}).nm||''};openModal('Daftar Tujuan Sentra',tjsEditView,`<button class="pri sm" data-act="tjssave">Simpan daftar</button>`)},
  tjsdl:b=>tjsDownload((b&&b.dataset&&b.dataset.id)||''),
+ tjsgocap:()=>{location.hash='capaian'},
  tjsup:()=>{const i=document.createElement('input');i.type='file';i.accept='.xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';i.style.display='none';document.body.appendChild(i);i.addEventListener('change',()=>{const f=i.files&&i.files[0];i.remove();if(f)tjsFile(f)});i.click()},
  tjsapply:()=>{if(!tjsUp||Store.ro)return;const T=TJS();T.by=T.by||{};T.sen=T.sen||{};let ns=0,nt=0;const kk=new Set();
-  tjsUp.sheets.forEach((x,i)=>{const sel=$('tjsmap-'+i);const id=sel?sel.value:x.id;if(!id)return;const ks=tjsKsFor(id).filter(k=>x.ks.includes(k));
+  let cpDone=false;tjsUp.sheets.forEach((x,i)=>{const sel=$('tjsmap-'+i);const id=sel?sel.value:x.id;if(!id)return;if(x.cp){if(id==='Imtaq'&&x.rows.length&&raCpM()){applyCP(raCpM(),x.rows);cpDone=true;ns++;nt+=['tka','tkb'].reduce((a,k)=>a+x.rows.reduce((b,r)=>b+r.items.reduce((c2,it)=>c2+tjsClean((it.tp||{})[k]).length,0),0),0)}return}const ks=tjsKsFor(id).filter(k=>x.ks.includes(k));
    const rows=x.rows.map(r=>({nm:r.nm||'',d:r.d,tj:Object.fromEntries(ks.map(k=>[k,[...new Set(r.tj[k]||[])]]))})).filter(r=>filled(r.d)||filled(r.nm)||ks.some(k=>r.tj[k].length));if(!rows.length)return;
    T.sen[id]={rows};ks.forEach(k=>{const L=[...new Set(rows.flatMap(r=>r.tj[k]))];if(L.length){T.by[tjsKey(k,id)]=L;nt+=L.length;kk.add(k)}});if(T.desc)TJS_KS.forEach(([k])=>delete T.desc[tjsKey(k,id)]);ns++});
   if(ns)Store.touch('g|tjsentra');tjsUp=null;closeModal();render();toast(ns?`${ns} sentra diperbarui · ${nt} tujuan${kk.size?' ('+[...kk].map(tjsKName).join(', ')+')':''}`:'Tidak ada sentra yang diisi dari file')},
