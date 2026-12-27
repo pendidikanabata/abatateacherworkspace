@@ -67,6 +67,8 @@ button.x{min-height:28px;width:28px;padding:0;color:var(--red);font-size:16px;li
 .between{justify-content:space-between}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 14px}
+/* TFP: semua isian tersusun vertikal, kotak lebih besar */
+.tfpv{display:grid;gap:14px}.tfpv textarea{min-height:140px;max-height:none}.tfpv .src textarea{min-height:58px}.tfpi{display:grid;grid-template-columns:28px minmax(0,1fr) 30px;gap:8px;align-items:start}.tfpi .stk{display:grid;gap:6px}.tfpi .stk .flabel{margin-bottom:3px}
 .field>label,.flabel{display:block;font-size:13px;font-weight:600;margin-bottom:3px}
 .hint{font-size:12px;color:var(--mute);font-weight:400}
 .auto{background:var(--bs);border-radius:9px;padding:8px 10px;font-size:13px;white-space:pre-line}
@@ -1761,16 +1763,16 @@ function vTFP(){
  const s=curST();if(!s)return `<section class="sheet">${head('TFP','')}${stTabs()}</section>`;
  const sec='tfp.'+s.id;const T=Store.get(sec);
  const all=[...T.info.map(i=>i[0]),T.dalil,T.kisah,T.asmaul,...Object.values(T.mapel||{}),...Object.values(T.dom||{})].join('\n');const hits=checkKh(all);
- const parts=isRA()?`<h3>Informasi per domain</h3><div class="grid3">${DOMN.map(d=>fld(d,ta(sec,'dom.'+d,{label:'TFP '+d}))).join('')}</div>`
- :`<h3>Sub topik – mupel</h3><p class="sub">Hubungkan sub topik dengan tujuan setiap mapel. TP di bawah setiap kotak diambil dari Matrix.</p><div class="grid2">${MAP().map(m=>{const ts=mxTPs(s.id,m.id);return fld(m.n,ta(sec,'mapel.'+m.id,{label:'TFP '+m.n})+(ts.length?`<div class="auto" style="margin-top:4px"><b>TP di Matrix</b>${ts.map(t=>esc(t.k+' '+t.t)).join('\n')}</div>`:''))}).join('')}</div>`;
+ const parts=isRA()?`<h3>Informasi per domain</h3><div class="tfpv">${DOMN.map(d=>fld(d,ta(sec,'dom.'+d,{label:'TFP '+d}))).join('')}</div>`
+ :`<h3>Sub topik – mupel</h3><p class="sub">Hubungkan sub topik dengan tujuan setiap mapel. TP di bawah setiap kotak diambil dari Matrix.</p><div class="tfpv">${MAP().map(m=>{const ts=mxTPs(s.id,m.id);return fld(m.n,ta(sec,'mapel.'+m.id,{label:'TFP '+m.n})+(ts.length?`<div class="auto" style="margin-top:4px"><b>TP di Matrix</b>${ts.map(t=>esc(t.k+' '+t.t)).join('\n')}</div>`:''))}).join('')}</div>`;
  return `<section class="sheet">${head('TFP (Term, Fact and Principle)',`Menghubungkan Tema → Sub Tema → Topik → Sub Topik dengan tujuan setiap mapel. Hasilnya diubah di menu <b>Convert TFP</b> menjadi Informasi Materi untuk Google Sites.`,`<a href="#sites"><button class="pri">Lihat Informasi Materi</button></a>`)}
  ${stTabs()}
  <div class="auto" style="margin-bottom:10px"><b>Otomatis dari Alokasi Waktu</b>${esc([s.tema,s.subtema,s.topik,s.st].filter(Boolean).join(' → '))}${s.tgl?' · '+esc(tglTxt(s.tgl)):''}</div>
  ${hits.length?`<div class="flag"><b>Pemeriksa kalimah (ITT):</b> ${hits.length} ungkapan perlu dikembalikan kepada Allah.${hits.map(([w,x])=>`<br>“<mark>${esc(w)}</mark>” → coba: <i>${esc(x)}</i>`).join('')}</div>`:`<div class="auto"><b>Pemeriksa kalimah (ITT)</b>Tidak ditemukan kalimah khabisah.</div>`}
  <h3>Informasi Tema</h3><p class="sub">1. Tema–sub tema · 2. Sub tema–topik · 3. Topik–sub topik. Tulis pernyataan bernomor beserta sumbernya.</p>
- <div style="display:grid;gap:6px">${T.info.map((it,n)=>`<div style="display:grid;grid-template-columns:26px minmax(0,2fr) minmax(0,1fr) 30px;gap:6px;align-items:start"><b style="padding-top:8px">${n+1}.</b>${ta(sec,'info.'+n+'.0',{label:'Pernyataan '+(n+1)})}${ta(sec,'info.'+n+'.1',{ph:'Sumber (buku/jurnal)',label:'Sumber '+(n+1)})}<button class="x" data-act="delinfo" data-i="${n}" aria-label="Hapus pernyataan">×</button></div>`).join('')}</div>
+ <div class="tfpv">${T.info.map((it,n)=>`<div class="tfpi"><b style="padding-top:26px">${n+1}.</b><div class="stk"><div><span class="flabel">Pernyataan</span>${ta(sec,'info.'+n+'.0',{label:'Pernyataan '+(n+1)})}</div><div class="src"><span class="flabel">Sumber (buku/jurnal)</span>${ta(sec,'info.'+n+'.1',{ph:'Sumber (buku/jurnal)',label:'Sumber '+(n+1)})}</div></div><button class="x" data-act="delinfo" data-i="${n}" aria-label="Hapus pernyataan ${n+1}" style="margin-top:20px">×</button></div>`).join('')}</div>
  <button class="sm" data-act="addinfo" style="margin-top:6px" ${Store.ro?'disabled':''}>+ Pernyataan</button>
- <div class="grid3" style="margin-top:10px">${fld('Dalil',ta(sec,'dalil',{label:'Dalil'}))}${fld('Kisah',ta(sec,'kisah',{label:'Kisah'}))}${fld('Asmaul Husna',ta(sec,'asmaul',{label:'Asmaul Husna'}))}</div>
+ <div class="tfpv" style="margin-top:14px">${fld('Dalil',ta(sec,'dalil',{label:'Dalil'}))}${fld('Kisah',ta(sec,'kisah',{label:'Kisah'}))}${fld('Asmaul Husna',ta(sec,'asmaul',{label:'Asmaul Husna'}))}</div>
  ${parts}</section>`;
 }
 
