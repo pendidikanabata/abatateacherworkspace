@@ -270,6 +270,11 @@ try{Object.assign(U,JSON.parse(localStorage.getItem('atw3-ui')||'{}'))}catch(e){
 const saveU=()=>{try{localStorage.setItem('atw3-ui',JSON.stringify(U))}catch(e){}};
 /* ===== Versi website (Firebase): aktif bila halaman dimuat dengan window.__FBCONF ===== */
 const WEB=!!(window.__FBCONF&&window.firebase);
+/* pemeriksa versi (website): version.json dicek berkala; bila aplikasi sudah diperbarui, muncul pemberitahuan untuk memuat ulang (alamat tetap sama) */
+const BUILD_ID='20261227153618';let NEWVER=false;
+async function cekVersi(){if(!WEB||NEWVER||!/^\d+$/.test(BUILD_ID))return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j&&j.b&&String(j.b)>BUILD_ID){NEWVER=true;verBar()}}catch(e){}}
+function verBar(){if(document.getElementById('verbar'))return;const d=document.createElement('div');d.id='verbar';d.setAttribute('role','status');d.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;background:#0f5640;color:#fff;padding:10px 12px 10px 16px;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.25);display:flex;gap:12px;align-items:center;font-size:14px;max-width:92vw';d.innerHTML='<span>Aplikasi sudah diperbarui.</span><button class="sm" data-act="muatulang" style="background:#fff;color:#0f5640;border:0;font-weight:700">Muat ulang</button>';document.body.appendChild(d)}
+if(WEB){setTimeout(cekVersi,15000);setInterval(cekVersi,5*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)cekVersi()})}
 const WEBST={ready:false,user:null,denied:false,err:'',busy:false,fs:null,auth:null};
 const nrmEm=s=>String(s||'').trim().toLowerCase();
 const emOk=s=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(nrmEm(s));
@@ -3323,7 +3328,7 @@ Object.assign(ACT,{
  gout:async()=>{setSess(null);U.login={mode:'guru',u:'',f:'',k:'',g:'',a:''};if(WEBST.auth){try{await WEBST.auth.signOut()}catch(e){}}},
  gretry:()=>location.reload(),
  ownerlogin:()=>{if(!Store.ownerOK)return;enter({key:'owner',nama:'Admin utama',owner:true,admin:true,unit:U.unit||'sd1',kelas:''})},
- pulihcek:()=>pulihCek(),pulihgo:()=>pulihGo(),pulihbatal:()=>{PULIH=null;render()},
+ pulihcek:()=>pulihCek(),pulihgo:()=>pulihGo(),muatulang:async b=>{b.disabled=true;b.textContent='Menyimpan…';try{await Promise.all(Object.keys(Store.dirty||{}).filter(k=>Store.dirty[k]).map(k=>{clearTimeout((Store.timers||{})[k]);return Store.flush(k)}))}catch(e){}location.reload()},pulihbatal:()=>{PULIH=null;render()},
 });
 const confirmDel=()=>true;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(!ACT[a])return;if(b.tagName==='A'&&a==='close'){closeModal();return}ACT[a](b)});
