@@ -271,7 +271,7 @@ const saveU=()=>{try{localStorage.setItem('atw3-ui',JSON.stringify(U))}catch(e){
 /* ===== Versi website (Firebase): aktif bila halaman dimuat dengan window.__FBCONF ===== */
 const WEB=!!(window.__FBCONF&&window.firebase);
 /* pemeriksa versi (website): version.json dicek berkala; bila aplikasi sudah diperbarui, muncul pemberitahuan untuk memuat ulang (alamat tetap sama) */
-const BUILD_ID='20261229091219';let NEWVER=false;
+const BUILD_ID='20261229100033';let NEWVER=false;
 async function cekVersi(){if(!WEB||NEWVER||!/^\d+$/.test(BUILD_ID))return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j&&j.b&&String(j.b)>BUILD_ID){NEWVER=true;verBar()}}catch(e){}}
 function verBar(){if(document.getElementById('verbar'))return;const d=document.createElement('div');d.id='verbar';d.setAttribute('role','status');d.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;background:#0f5640;color:#fff;padding:10px 12px 10px 16px;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.25);display:flex;gap:12px;align-items:center;font-size:14px;max-width:92vw';d.innerHTML='<span>Aplikasi sudah diperbarui.</span><button class="sm" data-act="muatulang" style="background:#fff;color:#0f5640;border:0;font-weight:700">Muat ulang</button>';document.body.appendChild(d)}
 if(WEB){setTimeout(cekVersi,15000);setInterval(cekVersi,5*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)cekVersi()})}
@@ -781,7 +781,14 @@ let fmUp=null;const FMT={};
 const unitShort=()=>unitObj().n.replace('Abata Islamic School','').replace(/\s+/g,' ').trim()||unitObj().n;
 const splitList=(s,re=/[,;\n]/)=>String(s??'').split(re).map(x=>x.trim()).filter(Boolean);
 const mapelByName=s=>{s=MAPEL_REN[String(s||'').trim()]||s;const n=nrm(s);if(!n)return null;return MAP().find(m=>nrm(m.n)===n)||MAP().find(m=>n.includes(nrm(m.n))||nrm(m.n).includes(n))||null};
-const stByName=s=>{const n=nrm(s);return n?STS().find(x=>nrm(x.st)===n)||null:null};
+/* nama sub topik dari file: sama persis dulu; lalu abaikan tanda baca, kutip, nomor di depan; lalu satu-satunya yang memuat nama itu */
+const stKey=s=>nrm(s).replace(/&/g,' dan ').normalize('NFKD').replace(/[\u0300-\u036f\u200b-\u200f\u2060\ufeff]/g,'').replace(/^(sub\s*-?\s*topik)\s*\d*\s*[:.\-]?\s*/,'').replace(/^\d+\s*[.):\-]\s*/,'').replace(/[^a-z0-9]+/g,'');
+const stByName=s=>{const n=nrm(s);if(!n)return null;const all=STS();const ex=all.find(x=>nrm(x.st)===n);if(ex)return ex;const k=stKey(s);if(!k)return null;
+ const eq=all.filter(x=>stKey(x.st)===k);if(eq.length===1)return eq[0];if(k.length<4)return null;
+ const c=all.filter(x=>{const y=stKey(x.st);return y.length>=4&&(y.includes(k)||k.includes(y))});return c.length===1?c[0]:null};
+const stBadMsg=(objs)=>{const rows=objs.filter(o=>filled(o.st));const bad=rows.filter(o=>!stByName(o.st)).map(o=>esc(o.st));if(!bad.length)return '';
+ return bad.length>=rows.length?`Tidak ada sub topik di file yang sama dengan Alokasi Waktu ${esc(kelasName())}, jadi belum ada yang bisa dimasukkan. Sub topik di Alokasi Waktu: ${STS().map(x=>esc(x.st)).join(', ')||'(belum ada)'}. Pakai file dari tombol Unduh format di kelompok ini, atau samakan nama sub topiknya.`:`Sub topik tidak dikenali (cek Alokasi Waktu ${esc(kelasName())}), baris ini dilewati: ${bad.join(', ')}`};
+const stUsable=objs=>objs.filter(o=>filled(o.st)&&stByName(o.st)).length;
 const tpByCode=(m,k)=>TPL().find(t=>t.m===m&&String(t.k).trim()===String(k).trim().replace(/^(\d+)[.,](\d+)$/,'$1.$2'))||null;
 const focusMatch=s=>{const n=nrm(s);if(!n)return '';const all=FOCUS.map(f=>f.d+' – '+f.n);return all.find(x=>nrm(x)===n)||all.find(x=>nrm(x.split(' – ')[1])===n)||all.find(x=>nrm(x).includes(n))||''};
 const muridOf=o=>{const all=muridAngkatan();const nis=String(o.nis||'').trim();return (nis&&all.find(m=>String(m.nis||'').trim()===nis))||all.find(m=>nrm(m.n)===nrm(o.nama))||null};
@@ -799,13 +806,15 @@ const fmSheet=spec=>{const cols=spec.cols();const rows=spec.rows();const H=v=>({
  return {name:sheetName(spec.sheet||spec.name,new Set()),rows:out,merges:[],widths:cols.map(c=>c.w||18),heights,freeze:2}};
 function fmDownload(id){const spec=FMT[id];if(!spec)return;saveBlob(('Format '+spec.file()).replace(/[\\/:*?"<>|]/g,'-')+'.xlsx',xlsxBlob([fmSheet(spec)]))}
 async function fmFile(id,f){const spec=FMT[id];try{const sheets=await readTableFile(f);const cols=spec.cols();let best=null;
- for(const s of sheets){const rows=s.rows;for(let h=0;h<Math.min(rows.length,15);h++){const H=(rows[h]||[]).map(c=>nrm(c));const map=cols.map(c=>H.findIndex(x=>x&&(x===nrm(c.h)||(c.alt||[]).some(a=>x===nrm(a)))));const hit=map.filter(i=>i>=0).length;if(hit>=Math.min(2,cols.length)&&(!best||hit>best.hit))best={hit,map,rows:rows.slice(h+1)}}}
+ const toObjs=c=>c.rows.map(r=>{const o={};cols.forEach((cc,i)=>{const j=c.map[i];o[cc.k]=j>=0?String((r||[])[j]??'').trim():undefined});return o}).filter(o=>Object.values(o).some(v=>v!==undefined&&v!==''));
+ for(const s of sheets){const rows=s.rows;let sb=null;for(let h=0;h<Math.min(rows.length,15);h++){const H=(rows[h]||[]).map(c=>nrm(c));const map=cols.map(c=>H.findIndex(x=>x&&(x===nrm(c.h)||(c.alt||[]).some(a=>x===nrm(a)))));const hit=map.filter(i=>i>=0).length;if(hit>=Math.min(2,cols.length)&&(!sb||hit>sb.hit))sb={hit,map,rows:rows.slice(h+1)}}
+  if(!sb)continue;sb.use=spec.usable?spec.usable(toObjs(sb)):0;if(!best||sb.hit>best.hit||(sb.hit===best.hit&&sb.use>best.use))best=sb}
  if(!best)return toast('Format tidak dikenali: baris judul kolom tidak ditemukan. Pakai file dari tombol "Unduh format".');
  const miss=cols.filter((c,i)=>c.req&&best.map[i]<0).map(c=>c.h);if(miss.length)return toast('Kolom wajib tidak ada: '+miss.join(', '));
- const objs=best.rows.map(r=>{const o={};cols.forEach((c,i)=>{const j=best.map[i];o[c.k]=j>=0?String((r||[])[j]??'').trim():undefined});return o}).filter(o=>Object.values(o).some(v=>v!==undefined&&v!==''));
+ const objs=toObjs(best);
  if(!objs.length)return toast('File tidak berisi baris data.');
- fmUp={id,file:f.name,objs,check:spec.check?spec.check(objs):''};
- openModal('Unggah '+spec.name,fmUpView,(spec.append?`<button class="sm" data-act="fmapply" data-mode="add" ${Store.ro?'disabled':''}>Tambahkan</button>`:'')+`<button class="sm pri" data-act="fmapply" data-mode="rep" ${Store.ro?'disabled':''}>${spec.append?'Ganti data lama':'Masukkan isi file'}</button>`);
+ fmUp={id,file:f.name,objs,check:spec.check?spec.check(objs):'',none:!!spec.usable&&!spec.usable(objs)};
+ openModal('Unggah '+spec.name,fmUpView,(spec.append?`<button class="sm" data-act="fmapply" data-mode="add" ${Store.ro||fmUp.none?'disabled':''}>Tambahkan</button>`:'')+`<button class="sm pri" data-act="fmapply" data-mode="rep" ${Store.ro||fmUp.none?'disabled':''}>${spec.append?'Ganti data lama':'Masukkan isi file'}</button>`);
  }catch(e){console.error(e);toast('File tidak bisa dibaca: '+(e.message||e))}}
 const fmUpView=()=>{const u=fmUp;if(!u)return'';const spec=FMT[u.id];const cols=spec.cols();const show=u.objs.slice(0,8);
  return `<p class="sub">File <b>${esc(u.file)}</b>: ${u.objs.length} baris${spec.label?' · '+esc(spec.label()):''}. ${esc(spec.note||'Isian bagian ini diganti dengan isi file.')}</p>${u.check?`<p class="flag">${u.check}</p>`:''}<div class="scroll"><table><thead><tr>${cols.map(c=>`<th class="w-s">${esc(c.h)}</th>`).join('')}</tr></thead><tbody>${show.map(o=>`<tr>${cols.map(c=>`<td style="font-size:12.5px">${o[c.k]===undefined?'<span class="hint">(tidak ada kolom)</span>':esc(String(o[c.k]).slice(0,140))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>${u.objs.length>8?`<p class="hint">… dan ${u.objs.length-8} baris lainnya.</p>`:''}`};
@@ -839,7 +848,7 @@ FMT.matrix={name:'Matrix',sheet:'Matrix',label:()=>'Tahun Ajaran '+tahunLabel(),
  cols:()=>isRA()?[{k:'sem',h:'Semester',w:10},{k:'st',h:'Sub Topik',w:24,req:1},...(isRaBP()?[]:DOM6.map(([d])=>({k:'tpd:'+d,h:'TP '+d+' (kode)',w:16})))]:[{k:'sem',h:'Semester',w:10},{k:'st',h:'Sub Topik',w:22,req:1},...(projPerMapel()?[]:[{k:'judul',h:'Judul Proyek',w:24},{k:'desk',h:'Deskripsi Proyek',w:36},{k:'dpl',h:'Dimensi Profil Lulusan',w:30},{k:'asmaul',h:'Asmaul Husna',w:18},{k:'sdg',h:'SDGs',w:18}]),...MAP().map(m=>({k:'tp:'+m.id,h:'TP '+m.n,w:14})),...(projPerMapel()?[]:MAP().map(m=>({k:'eq:'+m.id,h:'EQ '+m.n,w:30})))],
  rows:()=>STS_YEAR().map(s=>{const c=mxc(s.id);const o={sem:String(s.sem||'1'),st:s.st,judul:c.judul||'',desk:c.desk||'',dpl:(c.dpl||[]).join('\n'),asmaul:c.asmaul||'',sdg:c.sdg||''};MAP().forEach(m=>{o['tp:'+m.id]=mxTPs(s.id,m.id).map(t=>t.k).join(', ');o['eq:'+m.id]=eqOf(s.id,m.id)});if(isRA())DOM6.forEach(([d])=>{o['tpd:'+d]=mxTPs(s.id).filter(t=>mxDom(s.id,t)===d).map(t=>t.k).join(', ')});return o}),
  note:'Isian Matrix sub topik yang ada di file diperbarui (dicocokkan dari nama sub topik).',
- check:objs=>{const bad=objs.filter(o=>!stByName(o.st)).map(o=>esc(o.st));return bad.length?`Sub topik tidak dikenali (cek Alokasi Waktu): ${bad.join(', ')}`:''},
+ check:stBadMsg,usable:stUsable,
  apply:objs=>{let n=0;objs.forEach(o=>{const s=stByName(o.st);if(!s)return;const c=mxCol(s.id);const pm=projPerMapel();(pm?[]:['judul','desk','asmaul','sdg']).forEach(k=>{if(o[k]!==undefined)c[k]=o[k]});if(!pm)MAP().forEach(m=>{if(o['eq:'+m.id]!==undefined){c.eqm=c.eqm||{};c.eqm[m.id]=o['eq:'+m.id]}});
   if(!pm&&o.dpl!==undefined){const xs=splitList(o.dpl);c.dpl=DPL.filter(d=>xs.some(x=>nrm(x)===nrm(d)||(nrm(x).length>5&&nrm(d).includes(nrm(x)))))}
   MAP().forEach(m=>{const v=o['tp:'+m.id];if(v===undefined)return;Object.keys(c.tp).forEach(id=>{const t=tpOf(id);if(t&&t.m===m.id)delete c.tp[id]});splitList(v,/[,;\s]+/).forEach(k=>{const t=tpByCode(m.id,k);if(t)c.tp[t.id]=[2]})});
@@ -2380,7 +2389,7 @@ FMT.sentra={name:'Sentra',sheet:'Sentra',label:()=>'Sentra '+curSentra(),ok:()=>
  cols:()=>[{k:'st',h:'Sub Topik',w:24,req:1},{k:'pekan',h:'Pekan',w:8},{k:'tgl',h:'Tanggal (otomatis)',w:20},{k:'tujuan',h:'Tujuan Sentra',w:40},{k:'setting',h:'Setting Lingkungan',w:40},{k:'alat',h:'Alat dan Bahan',w:34},...(SENTRA_EXTRA[curSentra()]||[]).map(([k,l])=>({k,h:l,w:34}))],
  rows:()=>{const n=curSentra();return Store.get(sentraSec(n)).rows.map(r=>{const s=r.st?stInfo(r.st):null;const o={st:s?s.st:'',pekan:r.pekan||'',tgl:sentraTgl(r),tujuan:tjsText(r),setting:r.setting||'',alat:r.alat||''};(SENTRA_EXTRA[n]||[]).forEach(([k])=>o[k]=r[k]||'');return o})},
  note:'Baris Sentra ini diganti dengan isi file. Baris yang sub topik dan pekannya sama tetap tersambung ke Modul Sentra.',
- check:objs=>{const bad=objs.filter(o=>filled(o.st)&&!stByName(o.st)).map(o=>esc(o.st));return bad.length?`Sub topik tidak dikenali (cek Alokasi Waktu): ${bad.join(', ')}`:''},
+ check:stBadMsg,
  apply:objs=>{const n=curSentra();const sec=sentraSec(n);const A=Store.get(sec);const used=new Set();const ex=(SENTRA_EXTRA[n]||[]).map(x=>x[0]);
   A.rows=objs.filter(o=>filled(o.st)||filled(o.tujuan)).map(o=>{const s=stByName(o.st);let pk=+String(o.pekan||'').replace(/[^\d]/g,'')||0;if(s&&pk){const st=stInfo(s.id);pk=pk>=st.start&&pk<=st.end?pk:(pk<=st.p?st.start+pk-1:0)}pk=pk?String(pk):'';const old=A.rows.find(r=>!used.has(r.id)&&s&&r.st===s.id&&String(r.pekan||'')===pk)||A.rows.find(r=>!used.has(r.id)&&s&&r.st===s.id);if(old)used.add(old.id);
    const r=Object.assign({},old||{},{id:old?old.id:uid(),st:s?s.id:'',pekan:pk});['tujuan','setting','alat',...ex].forEach(k=>{if(o[k]!==undefined)r[k]=o[k]});return r});
@@ -2390,8 +2399,8 @@ FMT.lagutema={name:'Lagu Tema',sheet:'Lagu Tema',title:()=>`Lagu Tema · ${kelas
  cols:()=>[{k:'st',h:'Sub Topik',w:26,req:1},{k:'judul',h:'Judul Lagu',w:26},{k:'lagu',h:'Lirik Lagu Tema',w:60,alt:['Lirik','Lagu Tema']}],
  rows:()=>STS().map(s=>{const l=laguOf(s.id);return {st:s.st,judul:l.judul,lagu:l.lirik}}),
  note:'Lagu tema sub topik yang ada di file diperbarui.',
- check:objs=>{const bad=objs.filter(o=>!stByName(o.st)).map(o=>esc(o.st));return bad.length?`Sub topik tidak dikenali (cek Alokasi Waktu): ${bad.join(', ')}`:''},
- apply:objs=>{const R=Store.get('ratp');let n=0;objs.forEach(o=>{const s=stByName(o.st);if(!s)return;const x=R.st[s.id]=R.st[s.id]||{};if(o.judul!==undefined)x.judul=o.judul;if(o.lagu!==undefined)x.lagu=o.lagu;n++});Store.touch('ratp');return n+' lagu tema dimasukkan'}};
+ check:stBadMsg,usable:stUsable,
+ apply:objs=>{const R=Store.get('ratp');let n=0;objs.forEach(o=>{const s=stByName(o.st);if(!s)return;const x=R.st[s.id]=R.st[s.id]||{};if(o.judul!==undefined)x.judul=o.judul;if(o.lagu!==undefined)x.lagu=o.lagu;n++});if(!n)return 'Belum ada lagu yang dimasukkan: nama sub topik di file tidak sama dengan Alokasi Waktu '+kelasName()+'.';Store.touch('ratp');return n+' lagu tema dimasukkan'}};
 
 /* ---------- RA: TP & Lagu Tema (lama) ---------- */
 function vRaTP(){
