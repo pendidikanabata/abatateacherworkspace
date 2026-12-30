@@ -271,7 +271,7 @@ const saveU=()=>{try{localStorage.setItem('atw3-ui',JSON.stringify(U))}catch(e){
 /* ===== Versi website (Firebase): aktif bila halaman dimuat dengan window.__FBCONF ===== */
 const WEB=!!(window.__FBCONF&&window.firebase);
 /* pemeriksa versi (website): version.json dicek berkala; bila aplikasi sudah diperbarui, muncul pemberitahuan untuk memuat ulang (alamat tetap sama) */
-const BUILD_ID='20261230092307';let NEWVER=false;
+const BUILD_ID='20261230150656';let NEWVER=false;
 async function cekVersi(){if(!WEB||NEWVER||!/^\d+$/.test(BUILD_ID))return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j&&j.b&&String(j.b)>BUILD_ID){NEWVER=true;verBar()}}catch(e){}}
 function verBar(){if(document.getElementById('verbar'))return;const d=document.createElement('div');d.id='verbar';d.setAttribute('role','status');d.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;background:#0f5640;color:#fff;padding:10px 12px 10px 16px;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.25);display:flex;gap:12px;align-items:center;font-size:14px;max-width:92vw';d.innerHTML='<span>Aplikasi sudah diperbarui.</span><button class="sm" data-act="muatulang" style="background:#fff;color:#0f5640;border:0;font-weight:700">Muat ulang</button>';document.body.appendChild(d)}
 if(WEB){setTimeout(cekVersi,15000);setInterval(cekVersi,5*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)cekVersi()})}
@@ -1736,6 +1736,11 @@ const tpMampu=t=>{let x=String(t||'').trim().replace(/[\s.;,:]+$/,'');if(!x)retu
  x=x.replace(/^(anak|murid|peserta\s+didik|siswa)\s+(mampu|dapat|bisa)\s+/i,'').replace(/^(mampu|dapat|bisa)\s+/i,'');
  const w=x.split(/\s+/)[0]||'';const acr=w.length>1&&w===w.toUpperCase()&&/[A-Z]/.test(w);
  return 'Murid mampu '+(acr?x:x.charAt(0).toLowerCase()+x.slice(1))+(/[.!?]$/.test(x)?'':'.')};
+/* indikator KKTP di dokumen: diawali "Murid mampu" (atau "Murid belum …") dan diakhiri titik */
+const kkOne=x=>{x=String(x||'').trim();if(!x)return '';const y=x.replace(/^(anak|murid|peserta\s+didik|siswa)\s+/i,'');
+ if(/^(belum|tidak|kurang|masih|sudah|perlu)\b/i.test(y)){const z=y.replace(/[\s;,:]+$/,'');return 'Murid '+z.charAt(0).toLowerCase()+z.slice(1)+(/[.!?]$/.test(z)?'':'.')}return tpMampu(x)};
+const kkMampu=v=>{const L=String(v||'').split('\n').map(x=>x.trim()).filter(Boolean);if(!L.length)return '';if(L.length===1)return kkOne(L[0]);
+ const last=L[L.length-1].replace(/[\s;,:]+$/,'');return [kkOne(L[0]).replace(/\.$/,'')+(/:\s*$/.test(L[0])?':':''),...L.slice(1,-1),last+(/[.!?]$/.test(last)?'':'.')].join('\n')};
 function buildModulMapel(kind,stId,rowId){
  const x=mmInfo(kind,stId,rowId);if(!x)return '';const {s,r,tps}=x;const C=MM_CFG[x.key];const I=ID();const gm=myGuru();const sem=String(s.sem||'1');
  const ms=[...new Set(tps.map(t=>t.m))];const multi=ms.length>1;
@@ -1845,7 +1850,7 @@ function buildKKTPDoc(stId,abk,blank){
  const s=stInfo(stId);const K=Store.get(abk?'kktpabk':'kktp');const ts=kkTPs(stId,abk);const ms=[...new Set(ts.map(t=>t.m))];const gm=myGuru();
  /* Instrumen Asesmen (blank): huruf 11 pt agar jelas terbaca, kolom indikator skor kosong untuk catatan anekdotal */
  const F=blank?'font-size:11pt;line-height:1.3;':'';const st=x=>(F+x)?` style="${F}${x}"`:'';
- const body=ms.map(m=>{const tm=ts.filter(t=>t.m===m);return tm.map((t,i)=>{const v=(K.st[stId]||{})[t.id]||[];return `<tr>${i===0?`<td rowspan="${tm.length}"${st('')}><b>${esc(mapelN(m))}</b></td>`:''}<td${st('text-align:center')}>${esc(t.k)}</td><td${st('')}>${esc(tpMampu(t.t))}</td>${[0,1,2,3].map(n=>blank?`<td${st('height:64pt')}>&nbsp;</td>`:`<td>${br(v[n]||'')}</td>`).join('')}</tr>`}).join('')}).join('');
+ const body=ms.map(m=>{const tm=ts.filter(t=>t.m===m);return tm.map((t,i)=>{const v=(K.st[stId]||{})[t.id]||[];return `<tr>${i===0?`<td rowspan="${tm.length}"${st('')}><b>${esc(mapelN(m))}</b></td>`:''}<td${st('text-align:center')}>${esc(t.k)}</td><td${st('')}>${esc(tpMampu(t.t))}</td>${[0,1,2,3].map(n=>blank?`<td${st('height:64pt')}>&nbsp;</td>`:`<td>${br(kkMampu(v[n]||''))}</td>`).join('')}</tr>`}).join('')}).join('');
  return `<div class="doc land">${LAND}${kop((blank?'INSTRUMEN ASESMEN':'KRITERIA KETERCAPAIAN TUJUAN PEMBELAJARAN (KKTP)')+(abk?' – ABK':''),[['Satuan Pendidikan',esc(ID().satuan)],['Kelas',esc(kelasName()+' · Fase '+fase())],['Semester',esc(ROMS[String(s.sem||'1')]||s.sem||'')],['Sub Topik',esc(s.st+(s.tgl?' · '+tglTxt(s.tgl):''))],['Pekan',esc((s.start||'')+'–'+(s.end||''))]])}
  <table class="small"><tr><th${st('width:12%')}>Mata Pelajaran</th><th${st('width:6%')}>Kode TP</th><th${st('width:22%')}>Tujuan Pembelajaran</th>${SOLO.map((x,i)=>`<th${st(blank?'width:15%':'')}>Skor ${i+1}<br>${esc(x[0])}<br><i style="font-weight:400">${esc(x[1])}</i></th>`).join('')}</tr>
  ${body||`<tr><td colspan="7"${st('')}>Belum ada TP di Matrix sub topik ini.</td></tr>`}</table>
@@ -2039,7 +2044,7 @@ const fLines=v=>String(v||'').split(/\n/).map(x=>x.replace(/^\s*(?:[-•▪]|\d+
 const fSign=(rTitle,rName,rNiy)=>{const k=KEPSEK();const I=ID();return `<table class="nob" style="width:100%;margin-top:12pt"><tr><td style="width:50%;text-align:center">Mengetahui,<br>Kepala Sekolah<br>${esc(I.satuan||unitObj().n)}<br><br><br><br><b><u>${esc(k.nama||'')}</u></b><br>NIY. ${esc(k.niy||'')}</td><td style="width:50%;text-align:center">${esc((I.tempat||'Karawang')+', '+(I.tglTtd||''))}<br>${esc(rTitle)}<br><br><br><br><br><b><u>${esc(rName||'')}</u></b><br>NIY. ${esc(rNiy||'')}</td></tr></table>`};
 const fKKTP=(tps,stId,abk)=>{const kk=(Store.get(abk?'kktpabk':'kktp').st||{})[stId]||{};const byM=[...new Set(tps.map(t=>t.m))].map(m=>[m,tps.filter(t=>t.m===m)]);const H=['Mata Pelajaran','Tujuan Pembelajaran',...SOLO.map((x,i)=>`Skala ${i+1} (${x[0]})`)];
  return `<table style="width:100%"><tr>${H.map((h,i)=>`<td style="background:${FC.kuning};text-align:center;width:${i===0?12:i===1?20:17}%"><b>${h}</b></td>`).join('')}</tr>
- ${byM.length?byM.map(([m,ts])=>ts.map((t,i)=>`<tr>${i===0?`<td rowspan="${ts.length}">${esc(mapelN(m))}</td>`:''}<td>${esc(t.k)} ${esc(tpMampu(t.t))}</td>${[0,1,2,3].map(n=>`<td>${br(((kk[t.id]||[])[n])||'')}</td>`).join('')}</tr>`).join('')).join(''):`<tr>${H.map(()=>'<td>&nbsp;</td>').join('')}</tr>`}</table>`};
+ ${byM.length?byM.map(([m,ts])=>ts.map((t,i)=>`<tr>${i===0?`<td rowspan="${ts.length}">${esc(mapelN(m))}</td>`:''}<td>${esc(t.k)} ${esc(tpMampu(t.t))}</td>${[0,1,2,3].map(n=>`<td>${br(kkMampu(((kk[t.id]||[])[n])||''))}</td>`).join('')}</tr>`).join('')).join(''):`<tr>${H.map(()=>'<td>&nbsp;</td>').join('')}</tr>`}</table>`};
 const fCP=(stId,ms,tps)=>ms.map(m=>{const els=[...new Set(tps.filter(t=>t.m===m).map(t=>t.el).filter(Boolean))];return [m,[...new Set(els.map(e=>cpRowOf(m,e)).filter(Boolean))]]}).filter(x=>x[1].length);
 const fDoc=(type,sem,inner)=>{const src=kopSrc(type,sem);return `<div class="doc fmt" data-kt="${type}" data-ks="${sem}">${src?`<img class="kop" src="${src}" alt="Kop ${esc(KOP_SUB[type]||'')}">${kopLine(type)?'<div class="kopline" aria-hidden="true"></div>':''}`:''}<div class="fmtb">${inner}</div></div>`};
 
