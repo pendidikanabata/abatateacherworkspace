@@ -274,7 +274,7 @@ const saveU=()=>{try{localStorage.setItem('atw3-ui',JSON.stringify(U))}catch(e){
 /* ===== Versi website (Firebase): aktif bila halaman dimuat dengan window.__FBCONF ===== */
 const WEB=!!(window.__FBCONF&&window.firebase);
 /* pemeriksa versi (website): version.json dicek berkala; bila aplikasi sudah diperbarui, muncul pemberitahuan untuk memuat ulang (alamat tetap sama) */
-const BUILD_ID='20261231130413';let NEWVER=false;
+const BUILD_ID='20261231130612';let NEWVER=false;
 async function cekVersi(){if(!WEB||NEWVER||!/^\d+$/.test(BUILD_ID))return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j&&j.b&&String(j.b)>BUILD_ID){NEWVER=true;verBar()}}catch(e){}}
 function verBar(){if(document.getElementById('verbar'))return;const d=document.createElement('div');d.id='verbar';d.setAttribute('role','status');d.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;background:#0f5640;color:#fff;padding:10px 12px 10px 16px;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.25);display:flex;gap:12px;align-items:center;font-size:14px;max-width:92vw';d.innerHTML='<span>Aplikasi sudah diperbarui.</span><button class="sm" data-act="muatulang" style="background:#fff;color:#0f5640;border:0;font-weight:700">Muat ulang</button>';document.body.appendChild(d)}
 if(WEB){setTimeout(cekVersi,15000);setInterval(cekVersi,5*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)cekVersi()})}
@@ -2321,7 +2321,7 @@ SENTRA_FMT['Peran']=JSON.parse(JSON.stringify(SENTRA_FMT['Peran Besar']).replace
 SENTRA_FMT['Persiapan 1']['P:Awal']=SENTRA_FMT['Persiapan 1']['P:Awal'].filter(x=>x[1].trim()!=='Jenis kelamin”.');
 /* Sentra Persiapan (Baby/PG): tulisan "(Lagu Tema)" diganti isian lagu tema otomatis */
 if(SENTRA_FMT['Persiapan'].mp==='Seni')SENTRA_FMT['Persiapan'].mp='Persiapan';
-SENTRA_FMT['Persiapan']['P:Inti Memahami']=SENTRA_FMT['Persiapan']['P:Inti Memahami'].map(x=>x[1].trim()==='(Lagu Tema)'?[x[0],'«Lirik_Lagu_Tema»']:x);
+SENTRA_FMT['Persiapan']['P:Inti Memahami']=SENTRA_FMT['Persiapan']['P:Inti Memahami'].filter(x=>x[1].trim()!=='«TFP»').map(x=>x[1].trim()==='(Lagu Tema)'?[x[0],'«Lirik_Lagu_Tema»']:x[1].trim()==='Guru mengalirkan TFP :'?[x[0],'Guru mengalirkan TFP.']:x); /* TFP dilampirkan terpisah, seperti sentra lain */
 function sRender(paras,F){
  let n=0,inList=false;const out=[];const v=k=>F[k]!=null?String(F[k]):'';
  const fill=h=>h.replace(/«([^»]+)»/g,(m,k)=>br(v(k)));
