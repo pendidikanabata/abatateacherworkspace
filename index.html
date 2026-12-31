@@ -274,7 +274,7 @@ const saveU=()=>{try{localStorage.setItem('atw3-ui',JSON.stringify(U))}catch(e){
 /* ===== Versi website (Firebase): aktif bila halaman dimuat dengan window.__FBCONF ===== */
 const WEB=!!(window.__FBCONF&&window.firebase);
 /* pemeriksa versi (website): version.json dicek berkala; bila aplikasi sudah diperbarui, muncul pemberitahuan untuk memuat ulang (alamat tetap sama) */
-const BUILD_ID='20261231093118';let NEWVER=false;
+const BUILD_ID='20261231093711';let NEWVER=false;
 async function cekVersi(){if(!WEB||NEWVER||!/^\d+$/.test(BUILD_ID))return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j&&j.b&&String(j.b)>BUILD_ID){NEWVER=true;verBar()}}catch(e){}}
 function verBar(){if(document.getElementById('verbar'))return;const d=document.createElement('div');d.id='verbar';d.setAttribute('role','status');d.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;background:#0f5640;color:#fff;padding:10px 12px 10px 16px;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.25);display:flex;gap:12px;align-items:center;font-size:14px;max-width:92vw';d.innerHTML='<span>Aplikasi sudah diperbarui.</span><button class="sm" data-act="muatulang" style="background:#fff;color:#0f5640;border:0;font-weight:700">Muat ulang</button>';document.body.appendChild(d)}
 if(WEB){setTimeout(cekVersi,15000);setInterval(cekVersi,5*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)cekVersi()})}
@@ -1416,9 +1416,10 @@ function vTP(){
 
 /* ---------- 4 Alokasi ---------- */
 /* data sub topik yang barisnya terhapus dari Alokasi Waktu (Matrix/KKTP/lagu tetap tersimpan dengan id lama) */
-const stOrphans=()=>{const A=Store.get('alokasi');const ids=new Set(A.rows.map(r=>r.id));const ign=new Set(A.ignOrph||[]);const out={};const add=(id,k,n)=>{if(ids.has(id)||ign.has(id)||!n)return;(out[id]=out[id]||{id})[k]=n};
- for(const [id,c] of Object.entries(Store.get('matrix').cols||{}))add(id,'mx',Object.keys(c.tp||{}).length||(['judul','desk','asAwal','asForm','asSum','eq','dq'].some(k=>filled(c[k]))?-1:0));
- for(const key of ['kktp','kktpabk'])for(const [id,v] of Object.entries(Store.get(key).st||{}))add(id,'kk',Object.values(v||{}).filter(a=>(a||[]).some(filled)).length);
+const stOrphans=()=>{try{return stOrphans0()}catch(e){console.error(e);return []}};
+const stOrphans0=()=>{const A=Store.get('alokasi');const ids=new Set(A.rows.map(r=>r.id));const ign=new Set(A.ignOrph||[]);const out={};const add=(id,k,n)=>{if(ids.has(id)||ign.has(id)||!n)return;(out[id]=out[id]||{id})[k]=n};
+ for(const [id,c] of Object.entries(Store.get('matrix').cols||{}))if(c&&typeof c==='object')add(id,'mx',Object.keys(c.tp||{}).length||(['judul','desk','asAwal','asForm','asSum','eq','dq'].some(k=>filled(c[k]))?-1:0));
+ for(const key of ['kktp','kktpabk'])for(const [id,v] of Object.entries(Store.get(key).st||{}))add(id,'kk',(v&&typeof v==='object'?Object.values(v):[]).filter(a=>Array.isArray(a)?a.some(filled):a&&typeof a==='object'?Object.values(a).some(filled):filled(a)).length);
  if(isRA())for(const [id,v] of Object.entries(Store.get('ratp').st||{}))add(id,'lagu',filled((v||{}).lagu)||filled((v||{}).judul)?1:0);
  const pre=ctxKey()+'~';for(const k of Object.keys(Store.data)){if(!k.startsWith(pre)||!(Store.meta[k]&&Store.meta[k].at))continue;const m=k.slice(pre.length).match(/^(atp|tfp|domain|math|sport|halaqah|t5)\.([^.~|]+)$/);if(!m)continue;const rows=(Store.data[k]||{}).rows;const n=Array.isArray(rows)?rows.filter(r=>r&&Object.entries(r).some(([kk,v])=>kk!=='id'&&kk!=='st'&&(Array.isArray(v)?v.length:filled(v)))).length:0;if(m[1]==='atp')add(m[2],'atp',n);else if(n&&!ids.has(m[2])&&!ign.has(m[2]))(out[m[2]]=out[m[2]]||{id:m[2]}).lain=1}
  const T=A.trash||[];return Object.values(out).map(o=>{const t=T.find(x=>x.row&&x.row.id===o.id);return t?Object.assign(o,{row:t.row,i:t.i}):o})};
