@@ -274,7 +274,7 @@ const saveU=()=>{try{localStorage.setItem('atw3-ui',JSON.stringify(U))}catch(e){
 /* ===== Versi website (Firebase): aktif bila halaman dimuat dengan window.__FBCONF ===== */
 const WEB=!!(window.__FBCONF&&window.firebase);
 /* pemeriksa versi (website): version.json dicek berkala; bila aplikasi sudah diperbarui, muncul pemberitahuan untuk memuat ulang (alamat tetap sama) */
-const BUILD_ID='20261231140325';let NEWVER=false;
+const BUILD_ID='20261231145736';let NEWVER=false;
 async function cekVersi(){if(!WEB||NEWVER||!/^\d+$/.test(BUILD_ID))return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j&&j.b&&String(j.b)>BUILD_ID){NEWVER=true;verBar()}}catch(e){}}
 function verBar(){if(document.getElementById('verbar'))return;const d=document.createElement('div');d.id='verbar';d.setAttribute('role','status');d.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;background:#0f5640;color:#fff;padding:10px 12px 10px 16px;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.25);display:flex;gap:12px;align-items:center;font-size:14px;max-width:92vw';d.innerHTML='<span>Aplikasi sudah diperbarui.</span><button class="sm" data-act="muatulang" style="background:#fff;color:#0f5640;border:0;font-weight:700">Muat ulang</button>';document.body.appendChild(d)}
 if(WEB){setTimeout(cekVersi,15000);setInterval(cekVersi,5*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)cekVersi()})}
@@ -2398,7 +2398,7 @@ function buildInfo(stId){
  const s=stInfo(stId);const T=Store.get('tfp.'+stId);
  return `<div class="doc">${kop('INFORMASI MATERI',[['Satuan Pendidikan',esc(ID().satuan)],[isRA()?'Kelompok':'Kelas',esc(kelasName()+(isRA()?'':' · Fase '+fase()))],['Tahun Ajaran',esc(tahunLabel())]])}
  ${docHead([['Tema',esc(s.tema)],['Sub Tema',esc(s.subtema)],['Topik',esc(s.topik)],['Sub Topik',esc(s.st)],['Tanggal',esc(tglTxt(s.tgl))]])}
- <table><tr><td class="hd">INFORMASI TEMA</td></tr><tr><td><ol>${T.info.filter(i=>filled(i[0])).map(i=>`<li>${hl(i[0])}${filled(i[1])?` <span style="font-size:12px">(Sumber: ${esc(i[1])})</span>`:''}</li>`).join('')}</ol></td></tr></table>
+ <table><tr><td class="hd">INFORMASI TEMA</td></tr><tr><td><ol>${T.info.filter(i=>filled(i[0])).flatMap(i=>{const L=eqLines(i[0]);return L.map((x,j)=>`<li>${hl(x)}${j===L.length-1&&filled(i[1])?` <span style="font-size:12px">(Sumber: ${esc(i[1])})</span>`:''}</li>`)}).join('')}</ol></td></tr></table>
  <table><tr><td class="hd" style="width:26%">Dalil</td><td>${br(T.dalil)}</td></tr><tr><td class="hd">Kisah</td><td>${br(T.kisah)}</td></tr><tr><td class="hd">Asmaul Husna</td><td>${br(T.asmaul)}</td></tr></table>
  ${isRA()?`<table>${DOMN.filter(d=>filled((T.dom||{})[d])).map(d=>`<tr><td class="hd" style="width:26%">${d}</td><td>${hl(T.dom[d])}</td></tr>`).join('')}</table>`:`<table><tr><td colspan="2" class="hd">YANG DIPELAJARI DI SETIAP MATA PELAJARAN</td></tr>${MAP().filter(m=>filled((T.mapel||{})[m.id])).map(m=>`<tr><td style="width:26%">${esc(m.n)}</td><td>${hl(T.mapel[m.id])}</td></tr>`).join('')}</table>`}</div>`;
 }
