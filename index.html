@@ -274,7 +274,7 @@ const saveU=()=>{try{localStorage.setItem('atw3-ui',JSON.stringify(U))}catch(e){
 /* ===== Versi website (Firebase): aktif bila halaman dimuat dengan window.__FBCONF ===== */
 const WEB=!!(window.__FBCONF&&window.firebase);
 /* pemeriksa versi (website): version.json dicek berkala; bila aplikasi sudah diperbarui, muncul pemberitahuan untuk memuat ulang (alamat tetap sama) */
-const BUILD_ID='20261231145736';let NEWVER=false;
+const BUILD_ID='20261231145924';let NEWVER=false;
 async function cekVersi(){if(!WEB||NEWVER||!/^\d+$/.test(BUILD_ID))return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j&&j.b&&String(j.b)>BUILD_ID){NEWVER=true;verBar()}}catch(e){}}
 function verBar(){if(document.getElementById('verbar'))return;const d=document.createElement('div');d.id='verbar';d.setAttribute('role','status');d.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;background:#0f5640;color:#fff;padding:10px 12px 10px 16px;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.25);display:flex;gap:12px;align-items:center;font-size:14px;max-width:92vw';d.innerHTML='<span>Aplikasi sudah diperbarui.</span><button class="sm" data-act="muatulang" style="background:#fff;color:#0f5640;border:0;font-weight:700">Muat ulang</button>';document.body.appendChild(d)}
 if(WEB){setTimeout(cekVersi,15000);setInterval(cekVersi,5*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)cekVersi()})}
@@ -1829,7 +1829,7 @@ function vTFP(){
  const sec='tfp.'+s.id;const T=Store.get(sec);
  const all=[...T.info.map(i=>i[0]),T.dalil,T.kisah,T.asmaul,...Object.values(T.mapel||{}),...Object.values(T.dom||{})].join('\n');const hits=checkKh(all);
  const parts=isRA()?`<h3>Informasi per domain</h3><div class="tfpv">${DOMN.map(d=>fld(d,ta(sec,'dom.'+d,{label:'TFP '+d}))).join('')}</div>`
- :`<h3>Sub topik – mupel</h3><p class="sub">Hubungkan sub topik dengan tujuan setiap mapel. TP di bawah setiap kotak diambil dari Matrix.</p><div class="tfpv">${MAP().map(m=>{const ts=mxTPs(s.id,m.id);return fld(m.n,ta(sec,'mapel.'+m.id,{label:'TFP '+m.n})+(ts.length?`<div class="auto" style="margin-top:4px"><b>TP di Matrix</b>${ts.map(t=>esc(t.k+' '+t.t)).join('\n')}</div>`:''))}).join('')}</div>`;
+ :`<h3>Sub topik – mupel</h3><p class="sub">Hubungkan sub topik dengan tujuan setiap mapel. TP di atas setiap kotak diambil dari Matrix.</p><div class="tfpv">${MAP().map(m=>{const ts=mxTPs(s.id,m.id);return fld(m.n,(ts.length?`<div class="auto" style="margin:0 0 6px"><b>TP di Matrix</b>${ts.map(t=>esc(t.k+' '+t.t)).join('\n')}</div>`:'')+ta(sec,'mapel.'+m.id,{label:'TFP '+m.n}))}).join('')}</div>`;
  return `<section class="sheet">${head('TFP (Term, Fact and Principle)',`Menghubungkan Tema → Sub Tema → Topik → Sub Topik dengan tujuan setiap mapel. Hasilnya diubah di menu <b>Convert TFP</b> menjadi Informasi Materi untuk Google Sites.`,`<a href="#sites"><button class="pri">Lihat Informasi Materi</button></a>`)}
  ${stTabs()}
  <div class="auto" style="margin-bottom:10px"><b>Otomatis dari Alokasi Waktu</b>${esc([s.tema,s.subtema,s.topik,s.st].filter(Boolean).join(' → '))}${s.tgl?' · '+esc(tglTxt(s.tgl)):''}</div>
