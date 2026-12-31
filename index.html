@@ -274,7 +274,7 @@ const saveU=()=>{try{localStorage.setItem('atw3-ui',JSON.stringify(U))}catch(e){
 /* ===== Versi website (Firebase): aktif bila halaman dimuat dengan window.__FBCONF ===== */
 const WEB=!!(window.__FBCONF&&window.firebase);
 /* pemeriksa versi (website): version.json dicek berkala; bila aplikasi sudah diperbarui, muncul pemberitahuan untuk memuat ulang (alamat tetap sama) */
-const BUILD_ID='20261231130612';let NEWVER=false;
+const BUILD_ID='20261231132438';let NEWVER=false;
 async function cekVersi(){if(!WEB||NEWVER||!/^\d+$/.test(BUILD_ID))return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(j&&j.b&&String(j.b)>BUILD_ID){NEWVER=true;verBar()}}catch(e){}}
 function verBar(){if(document.getElementById('verbar'))return;const d=document.createElement('div');d.id='verbar';d.setAttribute('role','status');d.style.cssText='position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:9999;background:#0f5640;color:#fff;padding:10px 12px 10px 16px;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.25);display:flex;gap:12px;align-items:center;font-size:14px;max-width:92vw';d.innerHTML='<span>Aplikasi sudah diperbarui.</span><button class="sm" data-act="muatulang" style="background:#fff;color:#0f5640;border:0;font-weight:700">Muat ulang</button>';document.body.appendChild(d)}
 if(WEB){setTimeout(cekVersi,15000);setInterval(cekVersi,5*60*1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)cekVersi()})}
@@ -2052,6 +2052,9 @@ const fItems=(txt,l=0,mark='1')=>{const out=[];let n=0;
   if(sub&&n>0&&mark==='1'){out.push(fli(/^[a-z]/i.test(sub[1])?sub[1][0].toLowerCase()+'.':'-',esc(sub[2]),l+1));return}
   const body=t.replace(/^(?:\d+[.)](?!\d)\s*|[-•▪*–]\s+|[a-z][.)]\s+)/i,'');n++;out.push(fli(mark==='-'?'-':n+'.',esc(body),l))});
  return out.join('')};
+/* pertanyaan pemantik: satu baris satu nomor; nomor/bullet yang diketik guru dan baris kosong (mis. "5.") dibuang */
+const eqLines=q=>String(q||'').split('\n').map(x=>x.replace(/^\s*(?:[-•▪*–]\s*|\d+\s*[.)](?!\d)\s*|[a-z][.)]\s+)/i,'').trim()).filter(Boolean);
+const eqItems=(eqs,multi)=>eqs.flatMap(([m,q])=>eqLines(q).map((x,i)=>`${multi&&i===0?`<b>${esc(mapelN(m))}:</b> `:''}${esc(x)}`));
 const fpar=(html,st)=>`<p${st?` style="${st}"`:''}>${html}</p>`;
 const fLines=v=>String(v||'').split(/\n/).map(x=>x.replace(/^\s*(?:[-•▪]|\d+[.)]|[a-z][.)])\s*/i,'').trim()).filter(Boolean);
 const fSign=(rTitle,rName,rNiy)=>{const k=KEPSEK();const I=ID();return `<table class="nob" style="width:100%;margin-top:12pt"><tr><td style="width:50%;text-align:center">Mengetahui,<br>Kepala Sekolah<br>${esc(I.satuan||unitObj().n)}<br><br><br><br><b><u>${esc(k.nama||'')}</u></b><br>NIY. ${esc(k.niy||'')}</td><td style="width:50%;text-align:center">${esc((I.tempat||'Karawang')+', '+(I.tglTtd||''))}<br>${esc(rTitle)}<br><br><br><br><br><b><u>${esc(rName||'')}</u></b><br>NIY. ${esc(rNiy||'')}</td></tr></table>`};
@@ -2094,7 +2097,7 @@ function buildModulAjar(stId,tgl,g){
  const pk=String(cfg.praktik||'');const pend=((pk.match(/Pendekatan[^:\n]*:\s*([^\n]+)/i)||[])[1]||'Deep Learning').trim();const model=((pk.match(/Model[^:\n]*:\s*([^\n]+)/i)||[])[1]||'Islamic Project Based Learning').trim();
  const setting=fLines(cfg.setting).filter(x=>!/^setting lingkungan:?$/i.test(x));const setL=setting.length?setting:['Duduk melingkar (circle time)','Duduk berkelompok','Duduk secara individu'];
  const awal=fLines(cfg.awal);const awalL=awal.length?awal:['Guru bersama murid duduk melingkar, mengecek kehadiran dan menanyakan kabar.',"Membaca do'a sebelum belajar",'Guru menyampaikan tujuan dan prosedur pembelajaran.','Guru dan murid membuat kesepakatan bersama.'];
- const eqs=ms.map(m=>[m,eqOf(stId,m)]).filter(x=>filled(x[1]));const eqTxt=eqs.map(([m,q])=>`${multi?`<b>${esc(mapelN(m))}:</b> `:''}${br(q)}`);
+ const eqs=ms.map(m=>[m,eqOf(stId,m)]).filter(x=>filled(x[1]));const eqTxt=eqItems(eqs,multi);
  const part=(k,l=0,mark='1')=>{const fr=rows.filter(r=>filled(r[k]));return fr.map(r=>`${fr.length>1&&multi?`<p${l?` style="margin-left:${18*l}pt"`:''}><b>${esc(rowMs(r).map(mapelN).join(', '))}</b></p>`:''}${fItems(r[k],l,mark)}`).join('')};
  const tr3=(l,v,bg)=>`<tr><td style="width:24%${bg?';background:'+bg:''}">${l}</td><td style="width:3%${bg?';background:'+bg:''}">:</td><td${bg?` style="background:${bg}"`:''}>${v}</td></tr>`;
  const dTbl=(rowsHtml,title)=>`<table style="width:100%"><tr><td colspan="5" style="text-align:center;font-size:12pt">${title}</td></tr>${rowsHtml}</table>`;
@@ -2146,7 +2149,7 @@ function buildModulProyek(stId,g){
  ${cp.length?cp.map(([m,rs])=>`<tr><td>${esc(mapelN(m))}</td><td>${rs.map(r=>`Elemen ${esc(r.elemen)}: ${br(r.deskripsi)}`).join('<br><br>')}</td></tr>`).join(''):'<tr><td>&nbsp;</td><td>&nbsp;</td></tr>'}</table></div>
  ${hd('D.','TUJUAN PEMBELAJARAN')}
  <div style="margin-left:18pt"><table style="width:100%"><tr><td style="background:${FC.oranye};text-align:center;width:50%"><b>Tujuan</b></td><td style="background:${FC.oranye};text-align:center"><b>Essential Question</b></td></tr>
- <tr><td>${ms.map(m=>`<p><b>${esc(mapelN(m))}</b></p>${tps.filter(t=>t.m===m).map(t=>fli(esc(t.k),esc(tpMampu(t.t)),0,'540')).join('')}`).join('<p>&nbsp;</p>')||'&nbsp;'}</td><td>${eqs.length?fol(eqs.map(([m,q])=>`${ms.length>1?`<b>${esc(mapelN(m))}:</b> `:''}${br(q)}`)):'&nbsp;'}</td></tr></table></div>
+ <tr><td>${ms.map(m=>`<p><b>${esc(mapelN(m))}</b></p>${tps.filter(t=>t.m===m).map(t=>fli(esc(t.k),esc(tpMampu(t.t)),0,'540')).join('')}`).join('<p>&nbsp;</p>')||'&nbsp;'}</td><td>${eqs.length?fol(eqItems(eqs,ms.length>1)):'&nbsp;'}</td></tr></table></div>
  ${hd('E.','ASESMEN PROYEK')}${fli('1.','<b>Ketercapaian Tujuan</b>',1)}
  <div style="margin-left:36pt">${fKKTP(tps,stId)}</div>
  ${fli('2.','<b>Ketercapaian Domain</b>',1)}${fpar('Dilakukan pada awal pembelajaran dan selama proses pembelajaran untuk mengetahui perkembangan domain siswa.','margin-left:36pt;text-align:justify')}
